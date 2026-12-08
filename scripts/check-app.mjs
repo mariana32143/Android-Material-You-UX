@@ -1,0 +1,36 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+
+const html = fs.readFileSync('index.html', 'utf8');
+const sw = fs.readFileSync('sw.js', 'utf8');
+const manifestText = fs.readFileSync('manifest.json', 'utf8');
+const manifest = JSON.parse(manifestText);
+
+const moduleScripts = [...html.matchAll(/<script\s+type=["']module["']\s*>([\s\S]*?)<\/script>/gi)];
+assert.equal(moduleScripts.length, 1, 'Expected exactly one app module script');
+new vm.Script(moduleScripts[0][1], { filename: 'index.html:inline-module.js' });
+new vm.Script(sw, { filename: 'sw.js' });
+
+assert.ok(manifest.name, 'Manifest name is required');
+assert.ok(manifest.short_name, 'Manifest short_name is required');
+assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0, 'Manifest icons are required');
+for (const icon of manifest.icons) {
+  assert.ok(fs.existsSync(icon.src.replace(/^\.\//, '')), `Missing manifest icon: ${icon.src}`);
+}
+
+assert.ok(!html.includes('allow read, write: if true'), 'Unsafe Firestore rules found');
+assert.ok(!html.includes('bard-frontend.firebaseapp.com'), 'Temporary host Firebase config found');
+assert.ok(!html.includes('__initial_auth_token'), 'Temporary host token injection found');
+assert.ok(!html.includes('snapshot: spaceObj'), 'Financial snapshot found in invitation payload');
+
+const staticIds = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]));
+const referencedIds = new Set([...moduleScripts[0][1].matchAll(/getElementById\(["']([^"']+)["']\)/g)].map(match => match[1]));
+const missingIds = [...referencedIds].filter(id => !staticIds.has(id));
+assert.deepEqual(missingIds, [], `Missing static DOM ids: ${missingIds.join(', ')}`);
+
+assert.ok(html.includes('function archiveCurrentMonth()'), 'Monthly archive function is missing');
+assert.ok(html.includes('function resolveSyncConflict(choice)'), 'Conflict resolution is missing');
+assert.ok(html.includes('function createSecureRoomCode()'), 'Cryptographic invitation code generator is missing');
+
+console.log('App validation passed');
