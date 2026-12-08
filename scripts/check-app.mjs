@@ -31,6 +31,11 @@ assert.ok(rules.includes('room_[a-f0-9]{64}'), 'Firestore rule must restrict acc
 
 const staticIds = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]));
 const referencedIds = new Set([...moduleScripts[0][1].matchAll(/getElementById\(["']([^"']+)["']\)/g)].map(match => match[1]));
+
+assert.ok(html.includes('.bottom-nav-inner'), 'Bottom navigation layout styles are missing');
+assert.ok(html.includes('grid-template-columns: repeat(4, minmax(0, 1fr))'), 'Bottom navigation must use four horizontal columns');
+assert.ok(html.includes('class="bottom-nav-inner max-w-xl mx-auto px-1 pt-1.5"'), 'Bottom navigation container class is missing');
+assert.ok(!html.includes('text-indigo-900>\n          <svg'), 'Malformed first navigation pill class attribute found');
 const missingIds = [...referencedIds].filter(id => !staticIds.has(id));
 assert.deepEqual(missingIds, [], `Missing static DOM ids: ${missingIds.join(', ')}`);
 
