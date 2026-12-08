@@ -44,6 +44,7 @@
       color: #ffe4e6;
     }
 
+    .category-progress-fill { background-color: #6366f1; }
     .receipt-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .receipt-actions button { min-width: 0; }
     .safe-top-bar {
@@ -340,7 +341,7 @@
               <span class="text-slate-400 text-[11px]">✏️</span>
             </button>
             <div class="flex items-center justify-between gap-2">
-              <input type="number" inputmode="decimal" id="incomePartner1Input" min="0" step="any" placeholder="0" class="w-full bg-transparent text-2xl font-extrabold text-slate-900 focus:outline-none">
+              <input type="number" inputmode="decimal" id="incomePartner1Input" min="0" step="0.01" max="1000000000" placeholder="0" class="w-full bg-transparent text-2xl font-extrabold text-slate-900 focus:outline-none">
               <span class="text-base font-bold text-slate-400">₴</span>
             </div>
           </div>
@@ -352,7 +353,7 @@
               <span class="text-slate-400 text-[11px]">✏️</span>
             </button>
             <div class="flex items-center justify-between gap-2">
-              <input type="number" inputmode="decimal" id="incomePartner2Input" min="0" step="any" placeholder="0" class="w-full bg-transparent text-2xl font-extrabold text-slate-900 focus:outline-none">
+              <input type="number" inputmode="decimal" id="incomePartner2Input" min="0" step="0.01" max="1000000000" placeholder="0" class="w-full bg-transparent text-2xl font-extrabold text-slate-900 focus:outline-none">
               <span class="text-base font-bold text-slate-400">₴</span>
             </div>
           </div>
@@ -362,7 +363,7 @@
         <div id="combinedIncomeInputWrap" class="hidden bg-[#f8f9fd] rounded-2xl p-3.5 border border-slate-200/80 focus-within:border-indigo-400 transition">
           <label id="combinedIncomeLabel" for="incomeCombinedInput" class="block text-xs font-bold text-slate-700 mb-1.5">Общий заработок за месяц</label>
           <div class="flex items-center justify-between gap-2">
-            <input type="number" inputmode="decimal" id="incomeCombinedInput" min="0" step="any" placeholder="0" class="w-full bg-transparent text-2xl font-extrabold text-slate-900 focus:outline-none">
+            <input type="number" inputmode="decimal" id="incomeCombinedInput" min="0" step="0.01" max="1000000000" placeholder="0" class="w-full bg-transparent text-2xl font-extrabold text-slate-900 focus:outline-none">
             <span class="text-base font-bold text-slate-400">₴</span>
           </div>
         </div>
@@ -955,7 +956,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="expenseAmountInput" class="block text-xs font-bold text-slate-700 mb-1">Сумма (₴)</label>
-            <input type="number" inputmode="decimal" id="expenseAmountInput" required="" min="0.01" step="any" placeholder="0" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-base font-extrabold text-slate-900 focus:outline-none focus:border-indigo-500">
+            <input type="number" inputmode="decimal" id="expenseAmountInput" required="" min="0.01" step="0.01" max="1000000000" placeholder="0" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-base font-extrabold text-slate-900 focus:outline-none focus:border-indigo-500">
           </div>
 
           <div>
@@ -1003,7 +1004,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="extraIncomeAmountInput" class="block text-xs font-bold text-slate-700 mb-1">Сумма (₴)</label>
-            <input type="number" inputmode="decimal" id="extraIncomeAmountInput" required="" min="0.01" step="any" placeholder="0" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-base font-extrabold text-slate-900 focus:outline-none focus:border-emerald-500">
+            <input type="number" inputmode="decimal" id="extraIncomeAmountInput" required="" min="0.01" step="0.01" max="1000000000" placeholder="0" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-base font-extrabold text-slate-900 focus:outline-none focus:border-emerald-500">
           </div>
 
           <div>
@@ -1083,7 +1084,7 @@
     const SPACES_STORE_KEY = 'couple_budget_spaces_v2';
     const CLOUD_SETTINGS_KEY = 'couple_budget_cloud_settings_v1';
     const CLIENT_ID_KEY = 'couple_budget_client_id_v1';
-    const CACHE_VERSION = 'family-budget-pwa-v8';
+    const CACHE_VERSION = 'family-budget-pwa-v9';
 
     const CATEGORIES = [
       { id: 'housing', label: 'Жильё и коммуналку', icon: '🏠' },
@@ -1185,7 +1186,7 @@
             .map((item, idx) => ({
               id: String(item.id || `extra_${idx}_${Date.now()}`),
               title: String(item.title || 'Поступление').trim() || 'Поступление',
-              amount: Math.max(0, Number(item.amount) || 0),
+              amount: normalizeMoney(item.amount),
               category: EXTRA_INCOME_CATEGORIES.some(c => c.id === item.category) ? item.category : 'other_income',
               createdAt: Number(item.createdAt) || Date.now()
             }))
@@ -1197,7 +1198,7 @@
             .map((b, idx) => ({
               id: String(b.id || `bill_${idx}_${Date.now()}`),
               title: String(b.title || 'Расход').trim() || 'Расход',
-              amount: Math.max(0, Number(b.amount) || 0),
+              amount: normalizeMoney(b.amount),
               category: CATEGORIES.some(c => c.id === b.category) ? b.category : 'other',
               paid: Boolean(b.paid),
               oneTime: b.oneTime === true,
@@ -1213,35 +1214,45 @@
         icon: String(raw.icon || base.icon).slice(0, 6) || base.icon,
         type,
         roomCode: String(raw.roomCode || base.roomCode).trim().slice(0, 48) || base.roomCode,
-        monthKey: typeof raw.monthKey === 'string' && /^\d{4}-\d{2}$/.test(raw.monthKey) ? raw.monthKey : base.monthKey,
+        monthKey: typeof raw.monthKey === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw.monthKey) ? raw.monthKey : base.monthKey,
         dismissedMonthBannerKey: typeof raw.dismissedMonthBannerKey === 'string' ? raw.dismissedMonthBannerKey : null,
         incomeMode: raw.incomeMode === 'combined' || type === 'personal' ? 'combined' : 'split',
         partner1Name: String(raw.partner1Name || base.partner1Name).trim().slice(0, 28) || base.partner1Name,
         partner2Name: String(raw.partner2Name || base.partner2Name).trim().slice(0, 28) || base.partner2Name,
-        incomePartner1: Math.max(0, Number(raw.incomePartner1) || 0),
-        incomePartner2: Math.max(0, Number(raw.incomePartner2) || 0),
-        incomeCombined: Math.max(0, Number(raw.incomeCombined) || 0),
+        incomePartner1: normalizeMoney(raw.incomePartner1),
+        incomePartner2: normalizeMoney(raw.incomePartner2),
+        incomeCombined: normalizeMoney(raw.incomeCombined),
         extraIncomes: extraList,
         bills: billsList,
         history: Array.isArray(raw.history)
           ? raw.history
-              .filter(entry => entry && typeof entry === 'object' && typeof entry.monthKey === 'string' && /^\d{4}-\d{2}$/.test(entry.monthKey))
+              .filter(entry => entry && typeof entry === 'object' && typeof entry.monthKey === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(entry.monthKey))
               .map(entry => ({
                 monthKey: entry.monthKey,
                 savedAt: Number(entry.savedAt) || Date.now(),
-                totalIncome: Math.max(0, Number(entry.totalIncome) || 0),
-                totalBills: Math.max(0, Number(entry.totalBills) || 0),
-                paidBills: Math.max(0, Number(entry.paidBills) || 0),
-                unpaidBills: Math.max(0, Number(entry.unpaidBills) || 0),
+                totalIncome: normalizeMoney(entry.totalIncome),
+                totalBills: normalizeMoney(entry.totalBills),
+                paidBills: normalizeMoney(entry.paidBills),
+                unpaidBills: normalizeMoney(entry.unpaidBills),
+                ...(Number.isFinite(entry.baseIncome) && Number.isFinite(entry.extraIncome) ? {
+                  baseIncome: normalizeMoney(entry.baseIncome),
+                  extraIncome: normalizeMoney(entry.extraIncome),
+                  extraIncomes: Array.isArray(entry.extraIncomes) ? entry.extraIncomes.filter(item => item && typeof item === 'object').map(item => ({
+                    title: String(item.title || 'Поступление').slice(0, 100),
+                    amount: normalizeMoney(item.amount),
+                    category: EXTRA_INCOME_CATEGORIES.some(c => c.id === item.category) ? item.category : 'other_income'
+                  })) : []
+                } : {}),
                 bills: Array.isArray(entry.bills) ? entry.bills.filter(b => b && typeof b === 'object').map(b => ({
                   title: String(b.title || 'Расход').slice(0, 100),
-                  amount: Math.max(0, Number(b.amount) || 0),
+                  amount: normalizeMoney(b.amount),
                   category: CATEGORIES.some(c => c.id === b.category) ? b.category : 'other',
                   paid: Boolean(b.paid),
                   oneTime: b.oneTime === true,
                   purchaseDate: validPurchaseDate(b.purchaseDate)
                 })) : []
               }))
+              .sort((a, b) => a.monthKey.localeCompare(b.monthKey))
               .slice(-36)
           : [],
         updatedBy: String(raw.updatedBy || '').slice(0, 32),
@@ -1462,20 +1473,44 @@
       return EXTRA_INCOME_CATEGORIES.find(c => c.id === catId) || EXTRA_INCOME_CATEGORIES[EXTRA_INCOME_CATEGORIES.length - 1];
     }
 
-    function getBaseIncome() {
-      if (state.type === 'personal' || state.incomeMode === 'combined') {
-        return Math.max(0, Number(state.incomeCombined) || 0);
+    // Store amounts in hryvnias, calculate using integer kopecks.
+    function moneyCents(value) {
+      const n = Number(value);
+      if (!Number.isFinite(n) || n <= 0 || n > 1000000000) return 0;
+      return Math.round((n + Number.EPSILON * n) * 100);
+    }
+
+    function normalizeMoney(value) {
+      return moneyCents(value) / 100;
+    }
+
+    function sumMoney(items) {
+      return items.reduce((sum, item) => sum + moneyCents(item.amount), 0) / 100;
+    }
+
+    function budgetTotals(budget) {
+      const base = budget.type === 'personal' || budget.incomeMode === 'combined'
+        ? moneyCents(budget.incomeCombined)
+        : moneyCents(budget.incomePartner1) + moneyCents(budget.incomePartner2);
+      const extra = (budget.extraIncomes || []).reduce((sum, item) => sum + moneyCents(item.amount), 0);
+      let bills = 0, paid = 0;
+      for (const bill of budget.bills || []) {
+        const cents = moneyCents(bill.amount);
+        bills += cents;
+        if (bill.paid) paid += cents;
       }
-      return (Math.max(0, Number(state.incomePartner1) || 0)) + (Math.max(0, Number(state.incomePartner2) || 0));
+      return {
+        baseIncome: base / 100, extraIncome: extra / 100,
+        totalIncome: (base + extra) / 100, totalBills: bills / 100,
+        paidBills: paid / 100, unpaidBills: (bills - paid) / 100,
+        cashOnHand: (base + extra - paid) / 100,
+        projectedLeft: (base + extra - bills) / 100
+      };
     }
 
-    function getExtraIncomeTotal() {
-      return (state.extraIncomes || []).reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    }
-
-    function getTotalIncome() {
-      return getBaseIncome() + getExtraIncomeTotal();
-    }
+    function getBaseIncome() { return budgetTotals(state).baseIncome; }
+    function getExtraIncomeTotal() { return budgetTotals(state).extraIncome; }
+    function getTotalIncome() { return budgetTotals(state).totalIncome; }
 
     function openSheet(el) {
       if (!el) return;
@@ -1531,7 +1566,7 @@
       const banner = document.getElementById('newMonthBanner');
       if (!banner) return;
 
-      if (state.monthKey !== currentKey && state.dismissedMonthBannerKey !== currentKey) {
+      if (state.monthKey < currentKey && state.dismissedMonthBannerKey !== currentKey) {
         document.getElementById('newMonthBannerText').textContent =
           `Сейчас ${formatMonthTitle(currentKey)}, а отмеченные оплаты относятся к ${formatMonthTitle(state.monthKey)}. Сбросить отметки?`;
         banner.classList.remove('hidden');
@@ -1541,16 +1576,11 @@
     }
 
     function archiveCurrentMonth() {
-      const totalIncome = getTotalIncome();
-      const totalBills = state.bills.reduce((sum, bill) => sum + (Number(bill.amount) || 0), 0);
-      const paidBills = state.bills.filter(bill => bill.paid).reduce((sum, bill) => sum + (Number(bill.amount) || 0), 0);
       const entry = {
         monthKey: state.monthKey,
         savedAt: Date.now(),
-        totalIncome,
-        totalBills,
-        paidBills,
-        unpaidBills: Math.max(0, totalBills - paidBills),
+        ...budgetTotals(state),
+        extraIncomes: (state.extraIncomes || []).map(item => ({ title: item.title, amount: normalizeMoney(item.amount), category: item.category })),
         bills: state.bills.map(bill => ({ title: bill.title, amount: bill.amount, category: bill.category, paid: Boolean(bill.paid), oneTime: bill.oneTime === true, purchaseDate: validPurchaseDate(bill.purchaseDate) }))
       };
       const previous = Array.isArray(state.history) ? state.history : [];
@@ -1561,10 +1591,12 @@
 
     function performNewMonthReset({ resetExtra = true, resetBase = false } = {}) {
       const currentKey = getCurrentMonthKey();
-      if (state.monthKey === currentKey) {
+      if (state.monthKey >= currentKey) {
         showToast('Этот месяц ещё не завершён. Архив и сброс доступны после наступления нового месяца.', 'info');
         return;
       }
+      const unpaidOneTime = state.bills.filter(b => b.oneTime && !b.paid);
+      if (unpaidOneTime.length && !confirm('Есть неоплаченные разовые расходы (' + formatMoney(sumMoney(unpaidOneTime)) + '). Они останутся в истории, но не перейдут в новый месяц. Продолжить?')) return;
       archiveCurrentMonth();
       state.monthKey = currentKey;
       state.dismissedMonthBannerKey = currentKey;
@@ -1695,7 +1727,7 @@
 
     function renderAll() {
       document.getElementById('monthTitle').textContent = formatMonthTitle(state.monthKey);
-      document.getElementById('openNewMonthSheetBtn').disabled = state.monthKey === getCurrentMonthKey();
+      document.getElementById('openNewMonthSheetBtn').disabled = state.monthKey >= getCurrentMonthKey();
       document.getElementById('spaceHeaderIcon').textContent = state.icon || '💑';
       document.getElementById('spacePillLabel').textContent = state.name || 'Наш бюджет';
 
@@ -1780,12 +1812,7 @@
       }
 
       // Расчёты по счетам и балансу
-      const totalIncome = getTotalIncome();
-      const totalBills = state.bills.reduce((s, b) => s + (Number(b.amount) || 0), 0);
-      const paidBills = state.bills.filter(b => b.paid).reduce((s, b) => s + (Number(b.amount) || 0), 0);
-      const unpaidBills = Math.max(0, totalBills - paidBills);
-      const cashOnHand = totalIncome - paidBills;
-      const projectedLeft = totalIncome - totalBills;
+      const { totalIncome, totalBills, paidBills, unpaidBills, cashOnHand, projectedLeft } = budgetTotals(state);
 
       document.getElementById('statTotalIncome').textContent = formatMoney(totalIncome);
       document.getElementById('statCashOnHand').textContent = formatMoney(cashOnHand);
@@ -1859,13 +1886,11 @@
 
       const totals = CATEGORIES.map(category => ({
         ...category,
-        amount: state.bills
-          .filter(bill => bill.category === category.id)
-          .reduce((sum, bill) => sum + (Number(bill.amount) || 0), 0)
+        amount: sumMoney(state.bills.filter(bill => bill.category === category.id))
       })).filter(category => category.amount > 0)
         .sort((a, b) => b.amount - a.amount);
 
-      const total = totals.reduce((sum, category) => sum + category.amount, 0);
+      const total = sumMoney(totals);
       totalEl.textContent = formatMoney(total);
 
       if (!totals.length) {
@@ -1882,7 +1907,7 @@
               <span class="font-extrabold text-slate-900 shrink-0">${formatMoney(category.amount)} <span class="font-medium text-slate-400">(${percent}%)</span></span>
             </div>
             <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
-              <div class="h-full rounded-full bg-indigo-500" style="width:${percent}%"></div>
+              <div class="h-full rounded-full category-progress-fill" style="width:${percent}%"></div>
             </div>
           </div>`;
       }).join('');
@@ -1930,14 +1955,32 @@
               </div>
             </div>
             <div class="space-y-1">
-              <div class="flex justify-between text-[10px] font-semibold text-slate-500"><span>Оплата счетов</span><span>${percent}%</span></div>
+              <div class="flex justify-between text-[10px] font-semibold text-slate-500"><span>Оплачено от общей суммы</span><span>${percent}%</span></div>
               <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-emerald-500" style="width:${percent}%"></div></div>
             </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="rounded-2xl bg-slate-50 p-3">
+                <div class="text-xs text-slate-600">Фактический остаток</div>
+                <div class="font-extrabold">${formatMoney((Math.round(entry.totalIncome * 100) - Math.round(entry.paidBills * 100)) / 100)}</div>
+              </div>
+              <div class="rounded-2xl bg-slate-50 p-3">
+                <div class="text-xs text-slate-600">После всех счетов</div>
+                <div class="font-extrabold">${formatMoney((Math.round(entry.totalIncome * 100) - Math.round(entry.totalBills * 100)) / 100)}</div>
+              </div>
+            </div>
+            ${Array.isArray(entry.extraIncomes) ? `
+              <details class="text-xs">
+                <summary class="cursor-pointer font-bold text-indigo-700">Доходы: ${formatMoney(entry.totalIncome)}</summary>
+                <div class="pt-2 space-y-1.5">
+                  <div>Основной доход: ${formatMoney(entry.baseIncome)}</div>
+                  ${entry.extraIncomes.map(item => `<div class="flex justify-between gap-2"><span>${escapeHtml(item.title)}</span><span class="shrink-0">${formatMoney(item.amount)}</span></div>`).join('')}
+                </div>
+              </details>` : ''}
             ${entry.bills && entry.bills.length ? `
               <details class="text-xs">
                 <summary class="cursor-pointer font-bold text-indigo-700">Показать счета (${entry.bills.length})</summary>
                 <div class="pt-2 space-y-1.5">
-                  ${entry.bills.map(bill => `<div class="flex items-center justify-between gap-2"><span class="truncate text-slate-600">${bill.paid ? '✓ ' : '○ '}${escapeHtml(bill.title)}</span><span class="shrink-0 font-bold text-slate-800">${formatMoney(bill.amount)}</span></div>`).join('')}
+                  ${entry.bills.map(bill => `<div class="flex items-center justify-between gap-2"><span class="truncate text-slate-600">${bill.paid ? '✓ ' : '○ '}${escapeHtml(bill.title)}${bill.oneTime ? ' · Разовый' : ''}</span><span class="shrink-0 font-bold text-slate-800">${formatMoney(bill.amount)}</span></div>`).join('')}
                 </div>
               </details>` : ''}
           </article>`;
@@ -2432,7 +2475,8 @@
       }
       const csv = String.fromCharCode(0xFEFF) + rows.map(row =>
         row.map(value => {
-          const cell = String(value ?? '');
+          let cell = String(value ?? '');
+          if (typeof value === 'string' && /^[\s]*[=+\-@\t\r]/.test(cell)) cell = "'" + cell;
           const mustQuote = cell.includes(';') || cell.includes('"') || cell.includes('\n') || cell.includes('\r');
           return mustQuote ? '"' + cell.replace(/"/g, '""') + '"' : cell;
         }).join(';')
@@ -2490,7 +2534,7 @@
     }
 
     function getServiceWorkerContent() {
-      return `const CACHE_NAME = 'family-budget-pwa-v6';
+      return `const CACHE_NAME = 'family-budget-pwa-v9';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', event => {
@@ -2872,15 +2916,17 @@ self.addEventListener('fetch', event => {
       });
 
       // Режим заработка и имена
-      document.getElementById('modeSplitBtn').addEventListener('click', () => {
-        state.incomeMode = 'split';
+      function changeIncomeMode(mode) {
+        if (state.type === 'personal' || state.incomeMode === mode) return;
+        const previous = getBaseIncome();
+        const next = mode === 'combined' ? normalizeMoney(state.incomeCombined)
+          : (moneyCents(state.incomePartner1) + moneyCents(state.incomePartner2)) / 100;
+        if (previous !== next && !confirm('Основной доход изменится с ' + formatMoney(previous) + ' на ' + formatMoney(next) + '. Суммы в обоих режимах сохраняются отдельно. Переключить режим?')) return;
+        state.incomeMode = mode;
         commitStateChange('режим дохода');
-      });
-
-      document.getElementById('modeCombinedBtn').addEventListener('click', () => {
-        state.incomeMode = 'combined';
-        commitStateChange('режим дохода');
-      });
+      }
+      document.getElementById('modeSplitBtn').addEventListener('click', () => changeIncomeMode('split'));
+      document.getElementById('modeCombinedBtn').addEventListener('click', () => changeIncomeMode('combined'));
 
       document.getElementById('editPartner1NameBtn')?.addEventListener('click', () => {
         const nextName = prompt('Введите имя или подпись:', state.partner1Name);
@@ -2899,17 +2945,17 @@ self.addEventListener('fetch', event => {
       });
 
       document.getElementById('incomePartner1Input')?.addEventListener('input', e => {
-        state.incomePartner1 = Math.max(0, Number(e.target.value) || 0);
+        state.incomePartner1 = normalizeMoney(e.target.value);
         commitStateChange('доход');
       });
 
       document.getElementById('incomePartner2Input')?.addEventListener('input', e => {
-        state.incomePartner2 = Math.max(0, Number(e.target.value) || 0);
+        state.incomePartner2 = normalizeMoney(e.target.value);
         commitStateChange('доход');
       });
 
       document.getElementById('incomeCombinedInput')?.addEventListener('input', e => {
-        state.incomeCombined = Math.max(0, Number(e.target.value) || 0);
+        state.incomeCombined = normalizeMoney(e.target.value);
         commitStateChange('доход');
       });
 
@@ -2931,14 +2977,15 @@ self.addEventListener('fetch', event => {
         e.preventDefault();
         try {
           const title = document.getElementById('extraIncomeSourceInput').value.trim();
-          const amount = Number(document.getElementById('extraIncomeAmountInput').value);
+          const rawAmount = Number(document.getElementById('extraIncomeAmountInput').value);
+          const amount = normalizeMoney(rawAmount);
           const category = document.getElementById('extraIncomeCategorySelect').value;
 
           if (!title) {
             showToast('Укажите источник поступления', 'error');
             return;
           }
-          if (!Number.isFinite(amount) || amount <= 0) {
+          if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000 || normalizeMoney(amount) <= 0) {
             showToast('Введите корректную сумму больше нуля', 'error');
             return;
           }
@@ -2993,7 +3040,8 @@ self.addEventListener('fetch', event => {
         try {
           const editId = document.getElementById('editingExpenseId').value;
           const title = document.getElementById('expenseTitleInput').value.trim();
-          const amount = Number(document.getElementById('expenseAmountInput').value);
+          const rawAmount = Number(document.getElementById('expenseAmountInput').value);
+          const amount = normalizeMoney(rawAmount);
           const category = document.getElementById('expenseCategorySelect').value;
           const paid = document.getElementById('expensePaidCheckbox').checked;
           const oneTime = document.getElementById('expenseOneTimeCheckbox').checked;
@@ -3003,7 +3051,7 @@ self.addEventListener('fetch', event => {
             showToast('Введите название расхода', 'error');
             return;
           }
-          if (!Number.isFinite(amount) || amount <= 0) {
+          if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000 || normalizeMoney(amount) <= 0) {
             showToast('Введите корректную сумму', 'error');
             return;
           }
