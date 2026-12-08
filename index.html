@@ -71,6 +71,24 @@
     .cloud-feedback[data-kind="error"] { color: #881337; background: #fff1f2; border: 1px solid #fecdd3; }
     .cloud-feedback[data-kind="success"] { color: #14532d; background: #dcfce7; }
     .cloud-feedback[hidden] { display: none !important; }
+    .feature-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 28px; padding: 16px; display: grid; gap: 12px; }
+    .feature-title { font-size: 16px; font-weight: 800; }
+    .feature-hint { font-size: 12px; color: #64748b; }
+    .feature-control { width: 100%; min-width: 0; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 14px; padding: 10px 12px; font-size: 13px; color: #1e293b; }
+    .feature-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+    .feature-button { border-radius: 12px; background: #eef2ff; color: #3730a3; padding: 10px; font-size: 12px; font-weight: 700; }
+    .feature-button.primary { background: #4f46e5; color: white; }
+    .feature-row { border: 1px solid #e2e8f0; border-radius: 16px; padding: 12px; display: grid; gap: 8px; }
+    .feature-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .feature-track { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .feature-fill { height: 100%; background: #6366f1; border-radius: 999px; }
+    .feature-fill.over { background: #be123c; }
+    .feature-fill.paid { background: #059669; }
+    .feature-negative { color: #be123c; }
+    .feature-positive { color: #047857; }
+    .expense-donut { width: 144px; height: 144px; border-radius: 50%; margin: 4px auto 12px; display: grid; place-items: center; }
+    .expense-donut-center { width: 98px; height: 98px; border-radius: 50%; background: #fff; display: grid; place-content: center; text-align: center; font-size: 11px; }
+    .feature-swatch { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
     .safe-top-bar {
       padding-top: calc(10px + var(--safe-top));
     }
@@ -324,11 +342,23 @@
           </div>
           <span id="categoryBreakdownTotal" class="text-xs font-extrabold text-slate-800">0 ₴</span>
         </div>
+        <div id="expenseDonut" aria-label="Диаграмма запланированных расходов"></div>
         <div id="categoryBreakdown" class="space-y-3">
           <p class="text-xs text-slate-400">Добавьте счета, чтобы увидеть распределение расходов.</p>
         </div>
       </div>
 
+      <section class="feature-card">
+        <div class="feature-between"><h2 class="feature-title">🎯 Финансовые цели</h2><button type="button" id="newSavingsGoalBtn" class="feature-button">+ Цель</button></div>
+        <p class="feature-hint">Накопления учитываются отдельно. Пополнение цели само по себе не списывает деньги из бюджета.</p>
+        <div id="savingsGoalList" class="space-y-2"></div>
+      </section>
+      <section class="feature-card">
+        <h2 class="feature-title">📊 Лимиты на месяц</h2>
+        <div class="feature-grid"><select id="newLimitCategory" class="feature-control" aria-label="Категория лимита"></select><button type="button" id="newCategoryLimitBtn" class="feature-button">Установить лимит</button></div>
+        <p class="feature-hint">Лимит сравнивается с оплаченными расходами; запланированные суммы показаны отдельно. Лимиты повторяются каждый месяц.</p>
+        <div id="categoryLimitList" class="space-y-2"></div>
+      </section>
       <!-- Карточка доходов (поддерживает совместный и личный режим + доп. доходы) -->
       <div class="bg-white rounded-[28px] p-4 sm:p-5 border border-slate-200/70 shadow-xs space-y-4">
         <div class="flex items-start justify-between gap-2">
@@ -549,6 +579,12 @@
           </button>
         </div>
 
+        <input id="expenseSearchInput" type="search" placeholder="Поиск по названию расхода…" aria-label="Поиск расходов" class="feature-control">
+        <div class="feature-grid">
+          <select id="expenseTypeFilter" class="feature-control" aria-label="Тип расхода"><option value="all">Все типы</option><option value="regular">Регулярные</option><option value="oneTime">Разовые</option></select>
+          <select id="expenseSortSelect" class="feature-control" aria-label="Сортировка"><option value="default">По добавлению</option><option value="amountDesc">Сначала дорогие</option><option value="amountAsc">Сначала дешёвые</option><option value="dateDesc">По дате покупки</option><option value="name">По названию</option></select>
+        </div>
+        <p id="expenseFilterSummary" class="feature-hint" aria-live="polite"></p>
         <div>
           <select id="categoryFilterSelect" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:border-indigo-500"><option value="all">Все категории</option><option value="housing">🏠 Жильё и коммуналку</option><option value="credit_debt">🏦 Кредиты / Долги</option><option value="food">🛒 Продукты и еда</option><option value="transport">🚕 Транспорт и авто</option><option value="subscriptions">📱 Связь и подписки</option><option value="health">💊 Здоровье и аптека</option><option value="leisure">🎉 Свидания и отдых</option><option value="other">📦 Другое</option></select>
         </div>
@@ -662,6 +698,7 @@
         <button type="button" id="createPastMonthBtn" class="ripple-btn w-full py-2.5 rounded-2xl bg-indigo-50 text-indigo-700 text-xs font-bold">+ Добавить пропущенный месяц</button>
         <p id="historySummary" class="text-xs text-slate-500 pt-2">Текущий месяц обновляется при каждом изменении.</p>
       </div>
+      <section class="feature-card"><h2 class="feature-title">📈 Динамика бюджета</h2><p class="feature-hint">Последние 12 записанных месяцев. Остаток = доход минус оплаченные расходы, не общий баланс накоплений.</p><div id="monthlyStatistics" class="space-y-2"></div></section>
       <div id="historyList" class="space-y-3">
         <div class="bg-white rounded-3xl p-6 text-center text-xs text-slate-400 border border-slate-200/80">
           Загрузка текущего бюджета…
@@ -1243,6 +1280,7 @@
         extraIncomes: [],
         bills: DEFAULT_BILLS.map(b => ({ ...b })),
         history: [],
+        categoryLimits: {}, goals: [],
         updatedBy: '',
         updatedAt: Date.now()
       };
@@ -1296,6 +1334,8 @@
         incomeCombined: normalizeMoney(raw.incomeCombined),
         extraIncomes: extraList,
         bills: billsList,
+        categoryLimits: normalizeCategoryLimits(raw.categoryLimits),
+        goals: normalizeGoals(raw.goals),
         history: Array.isArray(raw.history)
           ? raw.history
               .filter(entry => entry && typeof entry === 'object' && typeof entry.monthKey === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(entry.monthKey))
@@ -1422,6 +1462,7 @@
         || (Number(budget.incomeCombined) || 0) > 0
         || (budget.extraIncomes || []).length > 0
         || (budget.history || []).length > 0
+        || Object.keys(budget.categoryLimits || {}).length > 0 || (budget.goals || []).length > 0
         || (budget.bills || []).length !== DEFAULT_BILLS.length
         || (budget.bills || []).some(bill => {
           const defaults = DEFAULT_BILLS.find(item => item.id === bill.id);
@@ -1441,7 +1482,8 @@
         incomeCombined: Number(budget.incomeCombined) || 0,
         extraIncomes: budget.extraIncomes || [],
         bills: budget.bills || [],
-        history: budget.history || []
+        history: budget.history || [],
+        categoryLimits: budget.categoryLimits || {}, goals: budget.goals || []
       });
       return JSON.stringify(projection(left)) === JSON.stringify(projection(right));
     }
@@ -1487,6 +1529,7 @@
     let activeTab = 'overview';
     let statusFilter = 'all';
     let categoryFilter = 'all';
+    let expenseQuery = '', expenseTypeFilter = 'all', expenseSort = 'default';
     let selectedNewSpaceType = 'personal';
     let deferredInstallPrompt = null;
     let unsubscribeFirestore = null;
@@ -1966,23 +2009,85 @@
       } else {
         overviewListEl.innerHTML = state.bills.slice(0, 6).map(b => renderBillRow(b, true)).join('');
 
-        const filtered = state.bills.filter(b => {
-          if (statusFilter === 'paid' && !b.paid) return false;
-          if (statusFilter === 'unpaid' && b.paid) return false;
-          if (categoryFilter !== 'all' && b.category !== categoryFilter) return false;
-          return true;
-        });
+        const filtered = selectExpenses(state.bills, {status: statusFilter, category: categoryFilter, type: expenseTypeFilter, query: expenseQuery, sort: expenseSort});
 
         fullListEl.innerHTML = filtered.length
           ? filtered.map(b => renderBillRow(b, false)).join('')
           : `<div class="bg-white rounded-3xl p-6 text-center text-xs text-slate-400 border border-slate-200/80">По выбранному фильтру счетов нет</div>`;
       }
 
+      const visibleBills = selectExpenses(state.bills, {status: statusFilter, category: categoryFilter, type: expenseTypeFilter, query: expenseQuery, sort: expenseSort});
+      document.getElementById('expenseFilterSummary').textContent = 'Найдено: ' + visibleBills.length + ' из ' + state.bills.length + ' · ' + formatMoney(sumMoney(visibleBills));
       renderSpacesList('spacesListContainer');
       renderSpacesList('cloudSpacesList');
       renderCategoryBreakdown();
+      renderMonthlyStatistics();
+      renderCategoryLimits();
+      renderSavingsGoals();
       renderHistory();
       renderCloudUi();
+    }
+
+
+    function selectExpenses(bills, filters = {}) {
+      const query = String(filters.query || '').trim().toLocaleLowerCase('ru');
+      const result = bills.filter(b => {
+        if (filters.status === 'paid' && !b.paid || filters.status === 'unpaid' && b.paid) return false;
+        if (filters.category && filters.category !== 'all' && b.category !== filters.category) return false;
+        if (filters.type === 'regular' && b.oneTime || filters.type === 'oneTime' && !b.oneTime) return false;
+        return !query || String(b.title || '').toLocaleLowerCase('ru').includes(query);
+      });
+      if (filters.sort === 'amountDesc') result.sort((a,b)=>moneyCents(b.amount)-moneyCents(a.amount));
+      if (filters.sort === 'amountAsc') result.sort((a,b)=>moneyCents(a.amount)-moneyCents(b.amount));
+      if (filters.sort === 'dateDesc') result.sort((a,b)=>String(b.purchaseDate || '').localeCompare(String(a.purchaseDate || '')));
+      if (filters.sort === 'name') result.sort((a,b)=>String(a.title).localeCompare(String(b.title),'ru'));
+      return result;
+    }
+    function monthlyStatistics(budget) {
+      return [...(budget.history || []).filter(e=>e.monthKey!==budget.monthKey), {monthKey:budget.monthKey,...budgetTotals(budget)}]
+        .sort((a,b)=>a.monthKey.localeCompare(b.monthKey)).slice(-12)
+        .map(e=>({monthKey:e.monthKey,income:normalizeMoney(e.totalIncome),planned:normalizeMoney(e.totalBills),paid:normalizeMoney(e.paidBills),balance:(moneyCents(e.totalIncome)-moneyCents(e.paidBills))/100}));
+    }
+    function renderMonthlyStatistics() {
+      const rows = monthlyStatistics(state);
+      const max = Math.max(1,...rows.flatMap(r=>[r.income,r.paid]));
+      document.getElementById('monthlyStatistics').innerHTML = rows.map(r=>`
+        <div class="feature-row"><div class="feature-between"><strong>${escapeHtml(formatMonthTitle(r.monthKey))}${r.monthKey===state.monthKey?' · текущий':''}</strong><strong class="${r.balance<0?'feature-negative':'feature-positive'}">${formatMoney(r.balance)}</strong></div>
+        <div class="feature-between feature-hint"><span>Доход</span><span>${formatMoney(r.income)}</span></div><div class="feature-track"><div class="feature-fill" style="width:${r.income/max*100}%"></div></div>
+        <div class="feature-between feature-hint"><span>Оплачено</span><span>${formatMoney(r.paid)}</span></div><div class="feature-track"><div class="feature-fill paid" style="width:${r.paid/max*100}%"></div></div></div>`).join('');
+    }
+    function normalizeCategoryLimits(raw) {
+      return Object.fromEntries(CATEGORIES.map(c=>[c.id,normalizeMoney(raw?.[c.id])]).filter(([,v])=>v>0));
+    }
+    function normalizeGoals(raw) {
+      return Array.isArray(raw) ? raw.filter(g=>g&&typeof g==='object'&&moneyCents(g.target)>0).slice(0,50).map((g,i)=>({id:String(g.id||'goal_'+i),title:String(g.title||'Цель').trim().slice(0,80)||'Цель',target:normalizeMoney(g.target),saved:normalizeMoney(g.saved)})) : [];
+    }
+    function categoryLimitStats(budget, category) {
+      const limit = normalizeMoney(budget.categoryLimits?.[category]);
+      const bills = (budget.bills||[]).filter(b=>b.category===category);
+      const planned = sumMoney(bills), paid = sumMoney(bills.filter(b=>b.paid));
+      return {limit,planned,paid,left:(moneyCents(limit)-moneyCents(paid))/100,percent:limit?Math.min(100,paid/limit*100):0};
+    }
+    function renderCategoryLimits() {
+      const root=document.getElementById('categoryLimitList');
+      const categories=CATEGORIES.filter(c=>state.categoryLimits?.[c.id]>0);
+      root.innerHTML=categories.length?categories.map(c=>{
+        const v=categoryLimitStats(state,c.id);
+        return `<div class="feature-row"><div class="feature-between"><strong>${c.icon} ${escapeHtml(c.label)}</strong><button type="button" data-limit-edit="${escapeHtml(c.id)}" class="feature-button">Изменить</button></div>
+        <div class="feature-between feature-hint"><span>Потрачено ${formatMoney(v.paid)}</span><span>Лимит ${formatMoney(v.limit)}</span></div>
+        <div class="feature-track"><div class="feature-fill ${v.left<0?'over':'paid'}" style="width:${v.percent}%"></div></div>
+        <div class="feature-between feature-hint"><span>Запланировано: ${formatMoney(v.planned)}</span><strong class="${v.left<0?'feature-negative':'feature-positive'}">${v.left<0?'Превышен на ':'Осталось '}${formatMoney(Math.abs(v.left))}</strong></div></div>`;
+      }).join(''):'<p class="feature-hint">Лимитов пока нет. Укажите месячный лимит для нужной категории.</p>';
+    }
+    function renderSavingsGoals() {
+      const goals=state.goals||[];
+      document.getElementById('savingsGoalList').innerHTML=goals.length?goals.map(g=>{
+        const pct=Math.min(100,g.saved/g.target*100);
+        return `<div class="feature-row"><div class="feature-between"><strong>${escapeHtml(g.title)}</strong><button type="button" class="feature-button" data-goal-edit="${escapeHtml(g.id)}">Изменить</button></div>
+        <div class="feature-between feature-hint"><span>${formatMoney(g.saved)} / ${formatMoney(g.target)}</span><strong>${Math.floor(pct)}%</strong></div>
+        <div class="feature-track"><div class="feature-fill paid" style="width:${pct}%"></div></div>
+        <button type="button" class="feature-button" data-goal-add="${escapeHtml(g.id)}">+ Пополнить</button></div>`;
+      }).join(''):'<p class="feature-hint">Добавьте цель и отслеживайте накопления.</p>';
     }
 
     function renderCategoryBreakdown() {
@@ -1998,22 +2103,26 @@
 
       const total = sumMoney(totals);
       totalEl.textContent = formatMoney(total);
+      const palette = ['#6366f1','#0d9488','#d97706','#db2777','#2563eb','#9333ea','#65a30d','#64748b'];
+      let offset=0;
+      const segments=totals.map((c,i)=>{ const start=offset; offset+=c.amount/total*100; return palette[i%palette.length]+' '+start+'% '+offset+'%'; });
+      document.getElementById('expenseDonut').innerHTML = total>0 ? '<div class="expense-donut" style="background:conic-gradient('+segments.join(',')+')"><div class="expense-donut-center"><span>Всего</span><strong>'+formatMoney(total)+'</strong></div></div>' : '';
 
       if (!totals.length) {
         target.innerHTML = '<p class="text-xs text-slate-400">Добавьте суммы счетов, чтобы увидеть распределение.</p>';
         return;
       }
 
-      target.innerHTML = totals.map(category => {
+      target.innerHTML = totals.map((category, index) => {
         const percent = Math.round(category.amount / total * 100);
         return `
           <div class="space-y-1.5">
             <div class="flex items-center justify-between gap-2 text-xs">
-              <span class="font-semibold text-slate-700 truncate">${category.icon} ${escapeHtml(category.label)}</span>
+              <span class="font-semibold text-slate-700 truncate"><span class="feature-swatch" style="background:${palette[index%palette.length]}"></span>${category.icon} ${escapeHtml(category.label)}</span>
               <span class="font-extrabold text-slate-900 shrink-0">${formatMoney(category.amount)} <span class="font-medium text-slate-400">(${percent}%)</span></span>
             </div>
             <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
-              <div class="h-full rounded-full category-progress-fill" style="width:${percent}%"></div>
+              <div class="h-full rounded-full category-progress-fill" style="width:${percent}%;background:${palette[index%palette.length]}"></div>
             </div>
           </div>`;
       }).join('');
@@ -2964,6 +3073,50 @@ self.addEventListener('fetch', event => {
       }
     }
 
+
+    function editCategoryLimit(category) {
+      if (!CATEGORIES.some(c=>c.id===category)) return;
+      const raw=prompt('Месячный лимит для «'+getCategoryMeta(category).label+'» (₴). 0 — удалить лимит.', String(state.categoryLimits?.[category]||''));
+      if(raw===null)return;
+      const value=Number(raw.trim().replace(',','.'));
+      if(!Number.isFinite(value)||value<0||value>1e9){showToast('Введите корректную сумму','error');return;}
+      state.categoryLimits={...(state.categoryLimits||{})};
+      if(moneyCents(value))state.categoryLimits[category]=normalizeMoney(value);else delete state.categoryLimits[category];
+      commitStateChange('лимит категории');
+    }
+    function openGoalEditor(id=null) {
+      const existing=(state.goals||[]).find(g=>g.id===id);
+      if(id&&!existing)return;
+      if(!existing&&(state.goals||[]).length>=50){showToast('Максимум 50 целей','error');return;}
+      const title=prompt('Название цели (пустое название — удалить существующую цель)',existing?.title||'');
+      if(title===null)return;
+      if(!title.trim()){
+        if(existing&&confirm('Удалить цель «'+existing.title+'»?')){state.goals=state.goals.filter(g=>g.id!==id);commitStateChange('удаление цели');}
+        return;
+      }
+      const rawTarget=prompt('Целевая сумма (₴)',String(existing?.target||''));
+      if(rawTarget===null)return;
+      const target=normalizeMoney(rawTarget.trim().replace(',','.'));
+      if(!target){showToast('Введите положительную целевую сумму','error');return;}
+      const rawSaved=prompt('Уже накоплено (₴)',String(existing?.saved||0));
+      if(rawSaved===null)return;
+      const n=Number(rawSaved.trim().replace(',','.'));
+      if(!Number.isFinite(n)||n<0||n>1e9){showToast('Введите корректную сумму накоплений','error');return;}
+      const goal={id:existing?.id||'goal_'+createSecureRoomCode().slice(0,24),title:title.trim().slice(0,80),target,saved:normalizeMoney(n)};
+      state.goals=existing?state.goals.map(g=>g.id===id?goal:g):[...(state.goals||[]),goal];
+      commitStateChange('финансовая цель');
+    }
+    function addToGoal(id) {
+      const goal=(state.goals||[]).find(g=>g.id===id);
+      if(!goal)return;
+      const raw=prompt('Пополнить «'+goal.title+'» на сумму (₴)','');
+      if(raw===null)return;
+      const amount=normalizeMoney(raw.trim().replace(',','.'));
+      if(!amount||moneyCents(goal.saved)+moneyCents(amount)>1e11){showToast('Введите допустимую положительную сумму','error');return;}
+      state.goals=state.goals.map(g=>g.id===id?{...g,saved:(moneyCents(g.saved)+moneyCents(amount))/100}:g);
+      commitStateChange('пополнение цели');
+    }
+
     function bindEvents() {
       // Навигация
       document.querySelectorAll('.nav-tab-btn').forEach(btn => {
@@ -3269,6 +3422,19 @@ self.addEventListener('fetch', event => {
       document.getElementById('categoryFilterSelect').addEventListener('change', e => {
         categoryFilter = e.target.value;
         renderAll();
+      });
+
+
+      document.getElementById('expenseSearchInput').addEventListener('input', e=>{expenseQuery=e.target.value;renderAll();});
+      document.getElementById('expenseTypeFilter').addEventListener('change', e=>{expenseTypeFilter=e.target.value;renderAll();});
+      document.getElementById('expenseSortSelect').addEventListener('change', e=>{expenseSort=e.target.value;renderAll();});
+      document.getElementById('newLimitCategory').innerHTML=CATEGORIES.map(c=>'<option value="'+escapeHtml(c.id)+'">'+c.icon+' '+escapeHtml(c.label)+'</option>').join('');
+      document.getElementById('newCategoryLimitBtn').addEventListener('click',()=>editCategoryLimit(document.getElementById('newLimitCategory').value));
+      document.getElementById('categoryLimitList').addEventListener('click',e=>{const b=e.target.closest('[data-limit-edit]');if(b)editCategoryLimit(b.dataset.limitEdit);});
+      document.getElementById('newSavingsGoalBtn').addEventListener('click',()=>openGoalEditor());
+      document.getElementById('savingsGoalList').addEventListener('click',e=>{
+        const edit=e.target.closest('[data-goal-edit]'), add=e.target.closest('[data-goal-add]');
+        if(edit)openGoalEditor(edit.dataset.goalEdit);else if(add)addToGoal(add.dataset.goalAdd);
       });
 
       // Новый месяц
