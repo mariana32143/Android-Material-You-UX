@@ -738,7 +738,7 @@
           <p id="cloudPairSummary" class="text-xs text-emerald-800"></p>
           <p id="cloudConnectionDetail" class="text-xs text-slate-700" role="status" aria-live="polite"></p>
           <button type="button" id="retryCloudBtn" class="w-full py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold">Повторить синхронизацию</button>
-          <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">Ссылка-приглашение даёт полный доступ к этому бюджету. Отправляйте её только доверенным людям; для отзыва доступа создайте новый бюджет/ключ.</p>
+          <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">Ссылка-приглашение даёт полный доступ к этому бюджету. Отправляйте её только доверенным людям; отзыв индивидуального доступа пока не поддерживается.</p>
           <div id="cloudConflictPanel" class="hidden rounded-2xl border border-amber-300 bg-amber-50 p-3 space-y-2">
             <p class="text-xs font-extrabold text-amber-950">Обнаружены параллельные изменения</p>
             <p class="text-[11px] text-amber-900">Выберите версию целиком. Перед заменой сохраните резервную копию обеих версий.</p>
@@ -1387,6 +1387,7 @@
     }
     function decideCloudSnapshot({ remote, baseline, localPayload, equal, meaningful, pending, joinOnly }) {
       if (!remote) return joinOnly || baseline ? 'missing' : 'create';
+      if (baseline && (remote.revision < baseline.revision || (remote.revision === baseline.revision && remote.payload !== baseline.remotePayload))) return 'conflict';
       if (equal) return 'ack';
       if (baseline) {
         const dirty = pending || localPayload !== baseline.localPayload;
@@ -1414,6 +1415,7 @@
     function sameFinancialState(left, right) {
       const projection = budget => ({
         monthKey: budget.monthKey,
+        name: budget.name, icon: budget.icon, type: budget.type,
         incomeMode: budget.incomeMode,
         partner1Name: budget.partner1Name,
         partner2Name: budget.partner2Name,
@@ -2508,7 +2510,7 @@
     function buildSpaceShareUrl(spaceObj = state) {
       try {
         const shareSettings = spaceObj.id === state.id ? cloudSettings : loadCloudSettings(spaceObj.id);
-        if (!shareSettings?.config || !/^[a-f0-9]{64}$/i.test(spaceObj.roomCode)) {
+        if (!shareSettings?.config || shareSettings.joinOnly || !/^[a-f0-9]{64}$/i.test(spaceObj.roomCode)) {
           showToast('Сначала подключите этот бюджет к Firebase.', 'error');
           return '';
         }
@@ -2558,7 +2560,7 @@
           spacesStore.spaces.unshift(state);
         }
         saveSpacesStore();
-        cloudSettings = { secret: roomCode, config, joinOnly: !existing };
+        cloudSettings = { secret: roomCode, config, joinOnly: !existing || Boolean(loadCloudSettings(existing.id)?.joinOnly) };
         saveCloudSettings(cloudSettings);
         refreshCloudInputs();
         showToast('Приглашение принято. Проверяем облачный бюджет…', 'info');
@@ -3321,21 +3323,22 @@ self.addEventListener('fetch', event => {
       document.getElementById('connectCloudBtn').addEventListener('click', () => {
         const secret = document.getElementById('partnerSecretInput').value.trim();
         const rawConfig = document.getElementById('firebaseConfigInput').value.trim();
-        const parsedConfig = parseFirebaseConfigInput(rawConfig) || (cloudSettings && cloudSettings.config ? cloudSettings.config : null);
+        const parsedConfig = rawConfig ? parseFirebaseConfigInput(rawConfig) : cloudSettings?.config;
 
         if (!/^[a-f0-9]{64}$/i.test(secret)) {
           showToast('Введите полный 64-символьный ключ. Для нового локального бюджета создайте новый бюджет.', 'error');
           return;
         }
-        if (!parsedConfig) {
+        if (!parsedConfig?.projectId || !parsedConfig?.apiKey) {
           showToast('Откройте «Для разработчиков» и укажите firebaseConfig', 'error');
           return;
         }
 
         if (secret !== state.roomCode && !confirm('Подключить этот локальный бюджет к другой комнате? При различии данных потребуется выбрать версию.')) return;
+        const joining = secret !== state.roomCode || Boolean(cloudSettings?.joinOnly);
         stopCloudSession();
         state.roomCode = secret;
-        cloudSettings = { secret, config: parsedConfig, joinOnly: false };
+        cloudSettings = { secret, config: parsedConfig, joinOnly: joining };
         saveCloudSettings(cloudSettings);
         saveSpacesStore();
         connectFirestoreSync(cloudSettings, state);
