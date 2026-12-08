@@ -44,6 +44,8 @@
       color: #ffe4e6;
     }
 
+    .receipt-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .receipt-actions button { min-width: 0; }
     .safe-top-bar {
       padding-top: calc(10px + var(--safe-top));
     }
@@ -503,6 +505,13 @@
           </button>
         </div>
 
+        <div class="receipt-actions">
+          <button type="button" id="scanReceiptBtn" class="ripple-btn px-3.5 py-3 rounded-2xl bg-indigo-600 text-white text-xs font-bold">📷 Сфотографировать чек</button>
+          <button type="button" id="uploadReceiptBtn" class="ripple-btn px-3.5 py-3 rounded-2xl bg-indigo-50 text-indigo-950 text-xs font-bold">🖼 Загрузить фото</button>
+          <input id="receiptCameraInput" type="file" accept="image/*" capture="environment" class="hidden">
+          <input id="receiptGalleryInput" type="file" accept="image/*" class="hidden">
+        </div>
+        <p id="receiptScanStatus" class="text-xs text-slate-600" role="status" aria-live="polite">Фото распознаётся на устройстве. Проверьте сумму перед сохранением.</p>
         <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
           <button type="button" data-filter="all" class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-bold bg-indigo-600 text-white shrink-0">
             Все
@@ -956,6 +965,15 @@
         </div>
 
         <label class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80 cursor-pointer">
+          <input type="checkbox" id="expenseOneTimeCheckbox" class="w-5 h-5 rounded accent-emerald-600">
+          <span class="text-sm font-bold text-slate-800">Разовый расход (не переносить на новый месяц)</span>
+        </label>
+        <div>
+          <label for="expensePurchaseDateInput" class="block text-xs font-bold text-slate-700 mb-1">Дата покупки (необязательно)</label>
+          <input type="date" id="expensePurchaseDateInput" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-sm">
+        </div>
+        <p id="receiptReviewHint" class="hidden text-xs text-slate-600" role="status"></p>
+        <label class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200/80 cursor-pointer">
           <input type="checkbox" id="expensePaidCheckbox" class="w-5 h-5 rounded accent-emerald-600">
           <span class="text-sm font-bold text-slate-800">Уже оплачено в этом месяце</span>
         </label>
@@ -1011,7 +1029,7 @@
       </div>
 
       <p class="text-xs text-slate-600 leading-relaxed mb-4">
-        Перед переходом итоги текущего месяца сохранятся в истории. Затем отметки оплаты сбросятся, а список счетов останется. Разовые доходы и основной доход можно очистить отдельно.
+        Перед переходом итоги текущего месяца сохранятся в истории. Разовые расходы останутся только в истории, а регулярные счета сохранятся с отметкой «не оплачено». Разовые доходы и основной доход можно очистить отдельно.
       </p>
 
       <div class="space-y-2.5 mb-4">
@@ -1065,7 +1083,7 @@
     const SPACES_STORE_KEY = 'couple_budget_spaces_v2';
     const CLOUD_SETTINGS_KEY = 'couple_budget_cloud_settings_v1';
     const CLIENT_ID_KEY = 'couple_budget_client_id_v1';
-    const CACHE_VERSION = 'family-budget-pwa-v6';
+    const CACHE_VERSION = 'family-budget-pwa-v8';
 
     const CATEGORIES = [
       { id: 'housing', label: 'Жильё и коммуналку', icon: '🏠' },
@@ -1181,7 +1199,9 @@
               title: String(b.title || 'Расход').trim() || 'Расход',
               amount: Math.max(0, Number(b.amount) || 0),
               category: CATEGORIES.some(c => c.id === b.category) ? b.category : 'other',
-              paid: Boolean(b.paid)
+              paid: Boolean(b.paid),
+              oneTime: b.oneTime === true,
+              purchaseDate: validPurchaseDate(b.purchaseDate)
             }))
         : base.bills;
 
@@ -1217,7 +1237,9 @@
                   title: String(b.title || 'Расход').slice(0, 100),
                   amount: Math.max(0, Number(b.amount) || 0),
                   category: CATEGORIES.some(c => c.id === b.category) ? b.category : 'other',
-                  paid: Boolean(b.paid)
+                  paid: Boolean(b.paid),
+              oneTime: b.oneTime === true,
+              purchaseDate: validPurchaseDate(b.purchaseDate)
                 })) : []
               }))
               .slice(-36)
@@ -1529,7 +1551,7 @@
         totalBills,
         paidBills,
         unpaidBills: Math.max(0, totalBills - paidBills),
-        bills: state.bills.map(bill => ({ title: bill.title, amount: bill.amount, category: bill.category, paid: Boolean(bill.paid) }))
+        bills: state.bills.map(bill => ({ title: bill.title, amount: bill.amount, category: bill.category, paid: Boolean(bill.paid), oneTime: bill.oneTime === true, purchaseDate: validPurchaseDate(bill.purchaseDate) }))
       };
       const previous = Array.isArray(state.history) ? state.history : [];
       state.history = [...previous.filter(item => item.monthKey !== entry.monthKey), entry]
@@ -1546,7 +1568,7 @@
       archiveCurrentMonth();
       state.monthKey = currentKey;
       state.dismissedMonthBannerKey = currentKey;
-      state.bills = state.bills.map(b => ({ ...b, paid: false }));
+      state.bills = state.bills.filter(b => !b.oneTime).map(b => ({ ...b, paid: false }));
 
       if (resetExtra) {
         state.extraIncomes = [];
@@ -1591,7 +1613,7 @@
               <span class="text-base leading-none">${cat.icon}</span>
               <span class="text-sm font-bold text-slate-900 truncate ${bill.paid ? 'paid-title' : ''}">${escapeHtml(bill.title)}</span>
             </div>
-            ${!compact ? `<div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(cat.label)}</div>` : ''}
+            ${!compact ? `<div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(cat.label)}${bill.oneTime ? ' · Разовый' : ''}${bill.purchaseDate ? ' · ' + escapeHtml(bill.purchaseDate) : ''}</div>` : ''}
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
@@ -2398,14 +2420,14 @@
     }
 
     function exportBudgetCsv() {
-      const rows = [['Месяц', 'Название счёта', 'Категория', 'Сумма', 'Оплачено']];
+      const rows = [['Месяц', 'Название счёта', 'Категория', 'Сумма', 'Оплачено', 'Тип расхода', 'Дата покупки']];
       for (const entry of [...(state.history || []), {
         monthKey: state.monthKey,
         bills: state.bills
       }]) {
         for (const bill of entry.bills || []) {
           const category = getCategoryMeta(bill.category).label;
-          rows.push([entry.monthKey, bill.title, category, Number(bill.amount) || 0, bill.paid ? 'Да' : 'Нет']);
+          rows.push([entry.monthKey, bill.title, category, Number(bill.amount) || 0, bill.paid ? 'Да' : 'Нет', bill.oneTime ? 'Разовый' : 'Регулярный', validPurchaseDate(bill.purchaseDate)]);
         }
       }
       const csv = String.fromCharCode(0xFEFF) + rows.map(row =>
@@ -2537,6 +2559,121 @@ self.addEventListener('fetch', event => {
       ).join('');
     }
 
+
+    function validPurchaseDate(value) {
+      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
+      const d = new Date(value + 'T00:00:00Z');
+      return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === value ? value : '';
+    }
+
+    function parseReceiptText(raw) {
+      const lines = String(raw || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+      const label = /^(?:до\s+сплати|до\s+оплати|усього|всього|разом|сума(?:\s+до\s+сплати)?|итого|всего|к\s+оплате|grand\s+total|total)(?=\s|[:=.\d]|$)/i;
+      const ignore = /(?:пдв|акциз|знижк|скидк|решта|сдача|готівк|наличн|безготівк|tax|discount|change|subtotal|без\s+пдв|без\s+ндс)/i;
+      const money = /(?:^|[^\d.,])(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)[.,](\d{2})(?![\d.,])/g;
+      const candidates = [];
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const matched = line.match(label);
+        if (!matched || ignore.test(line)) continue;
+        const tail = line.slice(matched[0].length).trim();
+        const source = tail.replace(/[:=]/g, '').trim() ? tail : (lines[i + 1] || '');
+        if (ignore.test(source)) continue;
+        const amounts = [...source.matchAll(money)].map(m => Number(m[1].replace(/\s/g, '') + '.' + m[2])).filter(n => Number.isFinite(n) && n > 0);
+        if (amounts.length !== 1) continue;
+        candidates.push(amounts[0]);
+      }
+      const unique = [...new Set(candidates)];
+      const amount = unique.length === 1 ? unique[0] : null;
+      const shops = [
+        [/атб|atb/i, 'АТБ', 'food'], [/сільпо|сильпо|silpo/i, 'Сільпо', 'food'],
+        [/фора|fora/i, 'Фора', 'food'], [/varus|варус/i, 'VARUS', 'food'],
+        [/novus|новус/i, 'NOVUS', 'food'], [/auchan|ашан/i, 'Ашан', 'food'],
+        [/аптека|аптек[аи]|anc|анц/i, 'Аптека', 'health'],
+        [/wog|okko|окко|азс/i, 'АЗС', 'transport'],
+        [/rozetka|розетка/i, 'ROZETKA', 'other']
+      ];
+      const header = lines.slice(0, 10).join('\n');
+      const shop = shops.find(([pattern]) => pattern.test(header));
+      const merchant = lines.slice(0, 8).find(line => /^(?:ТОВ|ФОП|ПП|ООО|ИП)\s+\S/i.test(line));
+      const dateMatch = String(raw).match(/(?:^|\D)(\d{2})[./-](\d{2})[./-](20\d{2})(?!\d)/);
+      const purchaseDate = dateMatch ? validPurchaseDate(dateMatch[3] + '-' + dateMatch[2] + '-' + dateMatch[1]) : '';
+      return { title: shop ? shop[1] : (merchant ? merchant.slice(0, 100) : 'Покупка по чеку'), category: shop ? shop[2] : 'other', amount, purchaseDate };
+    }
+
+    let receiptOcrBusy = false;
+    let receiptOcrLoader = null;
+    function loadReceiptOcr() {
+      if (window.Tesseract?.createWorker) return Promise.resolve(window.Tesseract);
+      if (!receiptOcrLoader) {
+        receiptOcrLoader = new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js';
+          script.async = true;
+          script.referrerPolicy = 'no-referrer';
+          script.onload = () => window.Tesseract?.createWorker ? resolve(window.Tesseract) : reject(new Error('OCR unavailable'));
+          script.onerror = () => { script.remove(); reject(new Error('OCR download failed')); };
+          document.head.appendChild(script);
+        }).catch(error => { receiptOcrLoader = null; throw error; });
+      }
+      return receiptOcrLoader;
+    }
+
+    async function scanReceiptFile(file) {
+      if (!file || receiptOcrBusy) return;
+      const status = document.getElementById('receiptScanStatus');
+      if (file.size > 20 * 1024 * 1024) {
+        status.textContent = 'Фото слишком большое (максимум 20 МБ). Выберите другое.';
+        return;
+      }
+      if (file.type && !file.type.startsWith('image/')) {
+        status.textContent = 'Выберите фотографию чека.';
+        return;
+      }
+      const spaceId = state.id;
+      const monthKey = state.monthKey;
+      const sameBudget = () => state.id === spaceId && state.monthKey === monthKey && activeTab === 'bills';
+      receiptOcrBusy = true;
+      const controls = [document.getElementById('scanReceiptBtn'), document.getElementById('uploadReceiptBtn')];
+      controls.forEach(btn => btn.disabled = true);
+      status.textContent = 'Загрузка распознавания… При первом запуске нужен интернет.';
+      let worker;
+      try {
+        const ocr = await loadReceiptOcr();
+        worker = await ocr.createWorker(['ukr', 'eng'], 1, {
+          logger: message => {
+            if (message.status === 'recognizing text') {
+              status.textContent = 'Распознавание чека… ' + Math.round((message.progress || 0) * 100) + '%';
+            }
+          }
+        });
+        const result = await worker.recognize(file);
+        const receipt = parseReceiptText(result.data.text);
+        if (!sameBudget()) {
+          status.textContent = 'Бюджет или вкладка изменились. Сканирование не добавило расход.';
+          return;
+        }
+        openExpenseModal();
+        document.getElementById('expenseTitleInput').value = receipt.title;
+        document.getElementById('expenseAmountInput').value = receipt.amount === null ? '' : receipt.amount.toFixed(2);
+        document.getElementById('expenseCategorySelect').value = receipt.category;
+        document.getElementById('expensePurchaseDateInput').value = receipt.purchaseDate;
+        document.getElementById('expensePaidCheckbox').checked = true;
+        document.getElementById('expenseOneTimeCheckbox').checked = true;
+        const hint = document.getElementById('receiptReviewHint');
+        hint.textContent = receipt.amount === null ? 'Итоговая сумма не найдена однозначно. Введите сумму с чека вручную.' : 'Сверьте название, сумму, категорию и дату с чеком. Расход будет сохранён только после подтверждения.';
+        hint.classList.remove('hidden');
+        status.textContent = 'Распознавание завершено. Проверьте поля в форме.';
+      } catch (error) {
+        console.warn('Receipt OCR unavailable:', error);
+        status.textContent = 'Не удалось распознать фото. Проверьте интернет, попробуйте другое фото или добавьте расход вручную.';
+      } finally {
+        if (worker) { try { await worker.terminate(); } catch (_) {} }
+        receiptOcrBusy = false;
+        controls.forEach(btn => btn.disabled = false);
+      }
+    }
+
     function openExpenseModal(billId = null) {
       const sheet = document.getElementById('expenseSheetBackdrop');
       const titleEl = document.getElementById('expenseSheetTitle');
@@ -2545,6 +2682,9 @@ self.addEventListener('fetch', event => {
       const amountInput = document.getElementById('expenseAmountInput');
       const catSelect = document.getElementById('expenseCategorySelect');
       const paidCheckbox = document.getElementById('expensePaidCheckbox');
+      const oneTimeCheckbox = document.getElementById('expenseOneTimeCheckbox');
+      const dateInput = document.getElementById('expensePurchaseDateInput');
+      document.getElementById('receiptReviewHint').classList.add('hidden');
 
       if (billId) {
         const found = state.bills.find(b => b.id === billId);
@@ -2555,6 +2695,8 @@ self.addEventListener('fetch', event => {
         amountInput.value = String(found.amount || '');
         catSelect.value = found.category;
         paidCheckbox.checked = Boolean(found.paid);
+        oneTimeCheckbox.checked = found.oneTime === true;
+        dateInput.value = validPurchaseDate(found.purchaseDate);
       } else {
         titleEl.textContent = 'Новый расход';
         idInput.value = '';
@@ -2562,6 +2704,8 @@ self.addEventListener('fetch', event => {
         amountInput.value = '';
         catSelect.value = 'housing';
         paidCheckbox.checked = false;
+        oneTimeCheckbox.checked = false;
+        dateInput.value = '';
       }
 
       openSheet(sheet);
@@ -2828,6 +2972,15 @@ self.addEventListener('fetch', event => {
       const expenseSheet = document.getElementById('expenseSheetBackdrop');
       document.getElementById('fabAddExpense').addEventListener('click', () => openExpenseModal(null));
       document.getElementById('openAddExpenseFromTabBtn').addEventListener('click', () => openExpenseModal(null));
+      const cameraInput = document.getElementById('receiptCameraInput');
+      const galleryInput = document.getElementById('receiptGalleryInput');
+      document.getElementById('scanReceiptBtn').addEventListener('click', () => cameraInput.click());
+      document.getElementById('uploadReceiptBtn').addEventListener('click', () => galleryInput.click());
+      [cameraInput, galleryInput].forEach(input => input.addEventListener('change', () => {
+        const file = input.files?.[0];
+        input.value = '';
+        scanReceiptFile(file);
+      }));
       document.getElementById('closeExpenseSheetBtn').addEventListener('click', () => closeSheet(expenseSheet));
       expenseSheet.addEventListener('click', e => {
         if (e.target === expenseSheet) closeSheet(expenseSheet);
@@ -2841,19 +2994,22 @@ self.addEventListener('fetch', event => {
           const amount = Number(document.getElementById('expenseAmountInput').value);
           const category = document.getElementById('expenseCategorySelect').value;
           const paid = document.getElementById('expensePaidCheckbox').checked;
+          const oneTime = document.getElementById('expenseOneTimeCheckbox').checked;
+          const purchaseDate = validPurchaseDate(document.getElementById('expensePurchaseDateInput').value);
 
           if (!title) {
             showToast('Введите название расхода', 'error');
             return;
           }
-          if (!Number.isFinite(amount) || amount < 0) {
+          if (!Number.isFinite(amount) || amount <= 0) {
             showToast('Введите корректную сумму', 'error');
             return;
           }
 
+          if (purchaseDate && purchaseDate.slice(0, 7) !== state.monthKey && !confirm('Дата покупки относится к другому месяцу. Сохранить расход в открытом бюджете за ' + formatMonthTitle(state.monthKey) + '?')) return;
           if (editId) {
             state.bills = state.bills.map(b =>
-              b.id === editId ? { ...b, title, amount, category, paid } : b
+              b.id === editId ? { ...b, title, amount, category, paid, oneTime, purchaseDate } : b
             );
             showToast('Расход обновлён', 'success');
           } else {
@@ -2862,7 +3018,9 @@ self.addEventListener('fetch', event => {
               title,
               amount,
               category,
-              paid
+              paid,
+              oneTime,
+              purchaseDate
             });
             showToast('Расход добавлен', 'success');
           }
