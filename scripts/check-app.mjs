@@ -58,4 +58,75 @@ assert.equal(parseReceiptText('АТБ\nСУМА 424,40').category, 'food');
 assert.ok(html.includes('state.bills.filter(b => !b.oneTime).map'), 'One-time expenses must not roll into the next month');
 assert.ok(html.includes('oneTime: bill.oneTime === true'), 'One-time expense type must be archived');
 
+
+const moduleCode = moduleScripts[0][1];
+function between(start, end) {
+  const first = moduleCode.indexOf(start);
+  const last = moduleCode.indexOf(end, first);
+  assert.ok(first >= 0 && last > first, 'Missing function block: ' + start);
+  return moduleCode.slice(first, last);
+}
+const financialFunctions = between('    function moneyCents(', '    function openSheet(');
+const financialContext = vm.createContext({});
+vm.runInContext(financialFunctions, financialContext);
+const totals = vm.runInContext('budgetTotals', financialContext);
+const cases = [
+  [{type:'personal', incomeCombined:31500, bills:[{amount:32000,paid:true},{amount:4500,paid:false}]}, {totalIncome:31500,totalBills:36500,cashOnHand:-500,projectedLeft:-5000,unpaidBills:4500}],
+  [{incomeMode:'split',incomePartner1:0.1,incomePartner2:0.2,bills:[{amount:0.3,paid:true}]}, {totalIncome:0.3,cashOnHand:0,projectedLeft:0}],
+  [{incomeMode:'combined',incomeCombined:100,extraIncomes:[{amount:20.15}],bills:[{amount:5.55,paid:true},{amount:4.45}]}, {totalIncome:120.15,totalBills:10,unpaidBills:4.45,cashOnHand:114.6,projectedLeft:110.15}],
+  [{incomeMode:'combined',incomeCombined:Infinity,bills:[{amount:-100,paid:true}]}, {totalIncome:0,totalBills:0}],
+  [{incomeMode:'split',incomePartner1:1000,incomePartner2:2500,incomeCombined:9999,extraIncomes:[{amount:25.99}],bills:[]}, {totalIncome:3525.99,totalBills:0}],
+  [{type:'personal',incomeMode:'split',incomeCombined:200,incomePartner1:9999,bills:[{amount:200,paid:true}]}, {totalIncome:200,cashOnHand:0,projectedLeft:0}]
+];
+for (const [budget, expected] of cases) {
+  const actual = totals(budget);
+  for (const [key, value] of Object.entries(expected)) assert.equal(actual[key], value, key);
+}
+
+const initialState = {
+  id:'test', name:'Test', icon:'x', type:'personal', incomeMode:'combined', monthKey:'2026-11',
+  incomePartner1:0,incomePartner2:0,incomeCombined:1000,
+  extraIncomes:[{title:'Подарок',amount:123.45,category:'other_income'}],
+  bills:[{id:'regular',title:'Интернет',amount:200,category:'other',paid:true},{id:'receipt',title:'АТБ',amount:424.4,category:'food',paid:true,oneTime:true,purchaseDate:'2026-11-30'}],
+  history:[]
+};
+const sandbox = { state:JSON.parse(JSON.stringify(initialState)), nowMonth:'2026-12', commits:0,
+  CATEGORIES:[{id:'other'},{id:'food'}], EXTRA_INCOME_CATEGORIES:[{id:'other_income'}],
+  confirm:()=>true, showToast:()=>{}, haptic:()=>{}, formatMoney:String, formatMonthTitle:String
+};
+const ctx = vm.createContext(sandbox);
+vm.runInContext('function getCurrentMonthKey(){return nowMonth;} function commitStateChange(){commits++;} function createSecureRoomCode(){return "test";} function createDefaultSpace(){return {id:"test",name:"Test",icon:"x",type:"personal",roomCode:"test",monthKey:"2026-12",partner1Name:"A",partner2Name:"B",bills:[]};}\n' +
+  financialFunctions + between('    function validPurchaseDate(', '    function parseReceiptText(') +
+  between('    function sanitizeSpace(', '    function loadSpacesStore(') +
+  between('    function archiveCurrentMonth(', '    function commitStateChange('), ctx);
+vm.runInContext('performNewMonthReset({resetExtra:true,resetBase:false})',ctx);
+assert.equal(sandbox.state.monthKey,'2026-12');
+assert.equal(sandbox.state.bills.length,1);
+assert.equal(sandbox.state.bills[0].id,'regular');
+assert.equal(sandbox.state.bills[0].paid,false);
+assert.equal(sandbox.state.extraIncomes.length,0);
+assert.equal(sandbox.state.incomeCombined,1000);
+assert.equal(sandbox.state.history[0].totalIncome,1123.45);
+assert.equal(sandbox.state.history[0].paidBills,624.4);
+assert.equal(sandbox.state.history[0].extraIncomes[0].amount,123.45);
+assert.equal(sandbox.state.history[0].bills[1].oneTime,true);
+const restored = vm.runInContext('sanitizeSpace(JSON.parse(JSON.stringify(state)))',ctx);
+assert.equal(restored.history.length,1);
+assert.equal(restored.history[0].extraIncomes[0].amount,123.45);
+assert.equal(restored.history[0].bills[1].purchaseDate,'2026-11-30');
+vm.runInContext('performNewMonthReset()',ctx);
+assert.equal(sandbox.commits,1,'Cannot reset same month');
+sandbox.nowMonth='2026-10';
+vm.runInContext('performNewMonthReset()',ctx);
+assert.equal(sandbox.commits,1,'Cannot roll back to earlier month');
+sandbox.state=JSON.parse(JSON.stringify(initialState));
+sandbox.state.bills[1].paid=false;
+sandbox.nowMonth='2026-12';
+sandbox.confirm=()=>false;
+vm.runInContext('performNewMonthReset()',ctx);
+assert.equal(sandbox.state.monthKey,'2026-11','Cancel must preserve month');
+assert.equal(sandbox.state.bills.length,2);
+assert.equal(sandbox.state.history.length,0);
+assert.equal(sandbox.commits,1);
+
 console.log('App validation passed');
