@@ -15,7 +15,7 @@ self.addEventListener('activate', event => {
     caches.keys().then(keys =>
       Promise.all(
         keys
-          .filter(key => key.startsWith('family-budget-pwa-') && key !== CACHE_NAME)
+          .filter(key => (key.startsWith('family-budget-pwa-') || key === 'nash-budget-cloud-pwa-v5') && key !== CACHE_NAME)
           .map(key => caches.delete(key))
       )
     ).then(() => self.clients.claim())
