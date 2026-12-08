@@ -96,7 +96,7 @@ const sandbox = { state:JSON.parse(JSON.stringify(initialState)), nowMonth:'2026
 };
 const ctx = vm.createContext(sandbox);
 vm.runInContext('function getCurrentMonthKey(){return nowMonth;} function commitStateChange(){commits++;} function createSecureRoomCode(){return "test";} function createDefaultSpace(){return {id:"test",name:"Test",icon:"x",type:"personal",roomCode:"test",monthKey:"2026-12",partner1Name:"A",partner2Name:"B",bills:[]};}\n' +
-  financialFunctions + between('    function validPurchaseDate(', '    function parseReceiptText(') +
+  financialFunctions + between('    function normalizeCategoryLimits(', '    function renderCategoryLimits(') + between('    function validPurchaseDate(', '    function parseReceiptText(') +
   between('    function sanitizeSpace(', '    function loadSpacesStore(') +
   between('    function isBudgetMonthKey(', '    function commitStateChange('), ctx);
 vm.runInContext('performNewMonthReset({resetExtra:true,resetBase:false})',ctx);
@@ -231,5 +231,32 @@ assert.ok(rules.includes('request.resource.data.serverTime == request.time'));
 const copiedRules = html.match(/const rulesText = `([\s\S]*?)`;\s*copyTextFallback\(rulesText/);
 assert.ok(copiedRules);
 assert.equal(copiedRules[1].trim(), rules.trim(), 'Rules copied in app must match repository rules');
+
+
+const featureContext = vm.createContext({CATEGORIES:[{id:'food'},{id:'other'}],EXTRA_INCOME_CATEGORIES:[{id:'other_income'}]});
+vm.runInContext(financialFunctions + between('    function selectExpenses(', '    function renderCategoryBreakdown('), featureContext);
+const sampleBills = [{id:'a',title:'АТБ',category:'food',paid:true,oneTime:true,amount:120.5,purchaseDate:'2026-12-01'},{id:'b',title:'Продукты',category:'food',paid:false,amount:90},{id:'c',title:'Такси',category:'other',paid:true,amount:80}];
+const sampleBudget = {...initialState,monthKey:'2026-12',extraIncomes:[],bills:sampleBills,categoryLimits:{food:100},goals:[{id:'g',title:'Отпуск',target:10000,saved:2500.55}],history:[{monthKey:'2026-11',totalIncome:200,totalBills:100,paidBills:99.99}]};
+featureContext.budget=sampleBudget;
+assert.equal(vm.runInContext("selectExpenses(budget.bills,{type:'oneTime',status:'paid',query:'атб'})[0].id",featureContext),'a');
+assert.equal(vm.runInContext("selectExpenses(budget.bills,{sort:'amountAsc'})[0].id",featureContext),'c');
+assert.equal(vm.runInContext("selectExpenses(budget.bills,{sort:'dateDesc'})[0].id",featureContext),'a');
+assert.equal(sampleBills[0].id,'a');
+assert.equal(vm.runInContext("categoryLimitStats(budget,'food').left",featureContext),-20.5);
+assert.equal(vm.runInContext("categoryLimitStats(budget,'food').planned",featureContext),210.5);
+assert.equal(vm.runInContext("monthlyStatistics(budget)[0].balance",featureContext),100.01);
+assert.equal(vm.runInContext("monthlyStatistics(budget)[1].balance",featureContext),799.5);
+vm.runInContext(between('    function backupDocument(', '    function downloadBudgetBackup('),ctx);
+sandbox.backupSource={...sampleBudget,roomCode:'private-room-key'};
+assert.equal(vm.runInContext("JSON.stringify(backupDocument([backupSource])).includes('private-room-key')",ctx),false);
+const copy=vm.runInContext("buildRestoredBudgets(backupDocument([backupSource]),()=> 'a'.repeat(64))[0]",ctx);
+assert.equal(copy.roomCode,'a'.repeat(64));
+assert.notEqual(copy.id,backupSource.id);
+assert.equal(copy.categoryLimits.food,100);
+assert.equal(copy.goals[0].saved,2500.55);
+assert.equal(copy.bills.length,3);
+assert.equal(copy.history.length,1);
+assert.equal(vm.runInContext("Boolean(validateBackupDocument({format:'bad'}))",ctx),false);
+assert.ok(html.includes('categoryLimits: budget.categoryLimits || {}, goals: budget.goals || []'));
 
 console.log('App validation passed');
