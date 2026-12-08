@@ -3,6 +3,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Личный и семейный бюджет: доходы, счета, история по месяцам и совместный доступ.">
+  <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#4f46e5">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -253,6 +254,20 @@
             <div class="text-[11px] font-semibold text-amber-700">Осталось</div>
             <div id="statUnpaidBills" class="text-sm sm:text-base font-extrabold text-amber-700 mt-1 break-words">0 ₴</div>
           </div>
+        </div>
+      </div>
+
+      <!-- Распределение планируемых расходов по категориям -->
+      <div class="bg-white rounded-[28px] p-4 sm:p-5 border border-slate-200/70 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">Расходы по категориям</h2>
+            <p class="text-[11px] text-slate-500">Распределение запланированных счетов</p>
+          </div>
+          <span id="categoryBreakdownTotal" class="text-xs font-extrabold text-slate-800">0 ₴</span>
+        </div>
+        <div id="categoryBreakdown" class="space-y-3">
+          <p class="text-xs text-slate-400">Добавьте счета, чтобы увидеть распределение расходов.</p>
         </div>
       </div>
 
@@ -575,7 +590,7 @@
         <div class="flex items-center gap-3">
           <div class="w-11 h-11 rounded-2xl bg-indigo-50 flex items-center justify-center text-xl">🗂️</div>
           <div>
-            <h2 class="text-base font-extrabold text-slate-900">История бюджета</h2>
+            <div class="flex items-center justify-between gap-2"><h2 class="text-base font-extrabold text-slate-900">История бюджета</h2><button type="button" id="historyExportCsvBtn" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-[11px] font-bold">Экспорт CSV</button></div>
             <p class="text-xs text-slate-500">Сохранённые итоги завершённых месяцев</p>
           </div>
         </div>
@@ -616,7 +631,7 @@
                     <span>Наш бюджет</span>
                     <span class="px-1.5 py-0.5 rounded-md bg-indigo-600 text-white text-[10px]">Активен</span>
                   </div>
-                  <div class="text-[11px] text-slate-500 truncate">Общий доступ • код: our-family-budget</div>
+                  <div class="text-[11px] text-slate-500 truncate">Общий доступ • защищённое приглашение</div>
                 </div>
               </button>
 
@@ -695,7 +710,7 @@
             <label for="partnerSecretInput" class="block text-xs font-bold text-slate-700 mb-1">
               Код приглашения (для ручного подключения)
             </label>
-            <input type="text" id="partnerSecretInput" placeholder="Вставьте код из приглашения" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:outline-none focus:border-indigo-500">
+            <input type="password" id="partnerSecretInput" autocomplete="off" spellcheck="false" placeholder="Вставьте код из приглашения" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:outline-none focus:border-indigo-500">
           </div>
 
           <button type="button" id="connectCloudBtn" class="ripple-btn w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm">
@@ -835,7 +850,7 @@
                     <span>Наш бюджет</span>
                     <span class="px-1.5 py-0.5 rounded-md bg-indigo-600 text-white text-[10px]">Активен</span>
                   </div>
-                  <div class="text-[11px] text-slate-500 truncate">Общий доступ • код: our-family-budget</div>
+                  <div class="text-[11px] text-slate-500 truncate">Общий доступ • защищённое приглашение</div>
                 </div>
               </button>
 
@@ -1216,6 +1231,26 @@
 
     let state = getActiveSpace();
 
+    function pendingSyncStorageKey(spaceId = state.id) {
+      return `couple_budget_pending_sync_v1_${spaceId}`;
+    }
+
+    function setPendingLocalSync(value) {
+      pendingLocalSync = Boolean(value);
+      try {
+        if (pendingLocalSync) localStorage.setItem(pendingSyncStorageKey(), '1');
+        else localStorage.removeItem(pendingSyncStorageKey());
+      } catch (_) {}
+    }
+
+    function loadPendingLocalSync(spaceId = state.id) {
+      try {
+        return localStorage.getItem(pendingSyncStorageKey(spaceId)) === '1';
+      } catch (_) {
+        return false;
+      }
+    }
+
     function saveSpacesStore() {
       try {
         const idx = spacesStore.spaces.findIndex(s => s.id === state.id);
@@ -1269,6 +1304,8 @@
     let lastCloudUpdateMs = 0;
     let pendingLocalSync = false;
     let syncConflictInfo = null;
+    let lastCloudRevision = 0;
+    let lastAppliedCloudPayload = null;
 
     function haptic(ms = 12) {
       try {
@@ -1450,7 +1487,7 @@
     }
 
     function commitStateChange(actionLabel = 'обновление') {
-      pendingLocalSync = Boolean(firestoreDocRef);
+      if (cloudSettings) setPendingLocalSync(true);
       state.updatedAt = Date.now();
       state.updatedBy = state.partner1Name && state.partner1Name !== 'Мой доход' ? state.partner1Name : clientId;
       saveSpacesStore();
@@ -1712,8 +1749,45 @@
 
       renderSpacesList('spacesListContainer');
       renderSpacesList('cloudSpacesList');
+      renderCategoryBreakdown();
       renderHistory();
       renderCloudUi();
+    }
+
+    function renderCategoryBreakdown() {
+      const target = document.getElementById('categoryBreakdown');
+      const totalEl = document.getElementById('categoryBreakdownTotal');
+      if (!target || !totalEl) return;
+
+      const totals = CATEGORIES.map(category => ({
+        ...category,
+        amount: state.bills
+          .filter(bill => bill.category === category.id)
+          .reduce((sum, bill) => sum + (Number(bill.amount) || 0), 0)
+      })).filter(category => category.amount > 0)
+        .sort((a, b) => b.amount - a.amount);
+
+      const total = totals.reduce((sum, category) => sum + category.amount, 0);
+      totalEl.textContent = formatMoney(total);
+
+      if (!totals.length) {
+        target.innerHTML = '<p class="text-xs text-slate-400">Добавьте суммы счетов, чтобы увидеть распределение.</p>';
+        return;
+      }
+
+      target.innerHTML = totals.map(category => {
+        const percent = Math.round(category.amount / total * 100);
+        return `
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="font-semibold text-slate-700 truncate">${category.icon} ${escapeHtml(category.label)}</span>
+              <span class="font-extrabold text-slate-900 shrink-0">${formatMoney(category.amount)} <span class="font-medium text-slate-400">(${percent}%)</span></span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div class="h-full rounded-full bg-indigo-500" style="width:${percent}%"></div>
+            </div>
+          </div>`;
+      }).join('');
     }
 
     function renderHistory() {
@@ -1895,11 +1969,12 @@
             serverTime: api.serverTimestamp()
           });
         }
+        // Replace the legacy document entirely: old payload data is removed after copying.
         transaction.set(legacyRef, {
           migratedToRoomCode: nextToken,
           migratedToRoomId: nextRoomId,
           migratedAtMs: Date.now()
-        }, { merge: true });
+        });
         return { roomCode: nextToken, roomId: nextRoomId, migrated: true };
       });
 
@@ -1934,7 +2009,7 @@
         localStorage.removeItem(`couple_budget_conflict_v1_${syncConflictInfo.roomId}`);
         syncConflictInfo = null;
         cloudConnectionState = 'connected';
-        pendingLocalSync = true;
+        setPendingLocalSync(true);
         commitStateChange(choice === 'remote' ? 'принята облачная версия' : 'оставлена локальная версия');
         showToast('Версия сохранена и отправлена в облако', 'success');
       } catch (error) {
@@ -1957,7 +2032,7 @@
             const remote = snapshot.exists() ? snapshot.data() : null;
             const remoteStamp = remote ? Number(remote.updatedAtMs) || 0 : 0;
             if (syncConflictInfo) throw new Error('SYNC_CONFLICT');
-            if (remote && remote.clientId !== clientId && remoteStamp > lastCloudUpdateMs) {
+            if (remote && Number(remote.revision || 0) > lastCloudRevision) {
               throw new Error('SYNC_CONFLICT');
             }
             transaction.set(targetRef, {
@@ -1970,7 +2045,12 @@
               serverTime: api.serverTimestamp()
             });
           });
-          if (Number(state.updatedAt) === localStamp) pendingLocalSync = false;
+          if (Number(state.updatedAt) === localStamp) {
+            lastCloudRevision += 1;
+            lastCloudUpdateMs = Date.now();
+            lastAppliedCloudPayload = payload;
+            setPendingLocalSync(false);
+          }
         } catch (err) {
           if (err && err.message === 'SYNC_CONFLICT') {
             try {
@@ -2036,17 +2116,27 @@
 
         firestoreDocRef = resolvedRoom.ref;
         lastCloudUpdateMs = 0;
+        lastCloudRevision = 0;
+        lastAppliedCloudPayload = null;
+        pendingLocalSync = loadPendingLocalSync(state.id);
         syncConflictInfo = null;
+        try {
+          const savedConflict = localStorage.getItem(`couple_budget_conflict_v1_${firestoreDocRef.id}`);
+          if (savedConflict) {
+            const parsedConflict = JSON.parse(savedConflict);
+            if (parsedConflict && parsedConflict.roomId === firestoreDocRef.id && parsedConflict.remotePayload) {
+              syncConflictInfo = parsedConflict;
+            }
+          }
+        } catch (_) {}
 
         unsubscribeFirestore = dbSdk.onSnapshot(firestoreDocRef, snapshot => {
           if (sequence !== cloudConnectSequence || state.id !== spaceObj.id) return;
           cloudConnectionState = 'connected';
           if (!snapshot.exists()) {
             renderCloudUi();
-            if (!pendingLocalSync) {
-              pendingLocalSync = true;
-              scheduleCloudPush('init');
-            }
+            if (!pendingLocalSync) setPendingLocalSync(true);
+            scheduleCloudPush('init');
             return;
           }
 
@@ -2067,27 +2157,38 @@
               state.roomCode
             );
             const remoteStamp = Number(data.updatedAtMs) || Number(remoteState.updatedAt) || 0;
-            const localStamp = Number(state.updatedAt) || 0;
+            const remoteRevision = Math.max(0, Number(data.revision) || 0);
             lastCloudUpdateMs = Math.max(lastCloudUpdateMs, remoteStamp);
 
-            if (data.clientId === clientId) {
-              pendingLocalSync = false;
-            } else if (remoteStamp > localStamp && pendingLocalSync) {
+            if (syncConflictInfo) {
+              cloudConnectionState = 'conflict';
+              renderCloudUi();
+              return;
+            }
+
+            if (pendingLocalSync && lastAppliedCloudPayload !== null && data.payload !== lastAppliedCloudPayload) {
               preserveSyncConflict(data, firestoreDocRef.id);
               return;
-            } else if (remoteStamp > localStamp) {
+            }
+
+            if (pendingLocalSync && data.payload !== JSON.stringify(state)) {
+              preserveSyncConflict(data, firestoreDocRef.id);
+              return;
+            }
+
+            if (!pendingLocalSync && data.payload !== lastAppliedCloudPayload) {
               isApplyingRemoteState = true;
               state = { ...remoteState, id: state.id };
-              pendingLocalSync = false;
               saveSpacesStore();
-              renderAll();
               checkCalendarMonthChange();
-              showToast('Получены изменения с другого устройства ☁️', 'success');
               queueMicrotask(() => { isApplyingRemoteState = false; });
-            } else if (localStamp > remoteStamp && !pendingLocalSync) {
-              pendingLocalSync = true;
-              scheduleCloudPush('local-newer');
             }
+
+            lastAppliedCloudPayload = data.payload;
+            lastCloudRevision = Math.max(lastCloudRevision, remoteRevision);
+            setPendingLocalSync(false);
+            cloudConnectionState = 'connected';
+            renderAll();
             renderCloudUi();
           } catch (error) {
             console.error('Ошибка чтения данных из облака:', error);
@@ -2200,6 +2301,26 @@
       } catch (_) {
         showToast('Не удалось скопировать текст', 'error');
       }
+    }
+
+    function exportBudgetCsv() {
+      const rows = [['Месяц', 'Название счёта', 'Категория', 'Сумма', 'Оплачено']];
+      for (const entry of [...(state.history || []), {
+        monthKey: state.monthKey,
+        bills: state.bills
+      }]) {
+        for (const bill of entry.bills || []) {
+          const category = getCategoryMeta(bill.category).label;
+          rows.push([entry.monthKey, bill.title, category, Number(bill.amount) || 0, bill.paid ? 'Да' : 'Нет']);
+        }
+      }
+      const csv = '\\uFEFF' + rows.map(row =>
+        row.map(value => {
+          const text = String(value ?? '');
+          return /[;"\\n\\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+        }).join(';')
+      ).join('\\r\\n');
+      downloadFile('budget-history.csv', csv, 'text/csv;charset=utf-8');
     }
 
     function downloadFile(filename, content, mimeType = 'text/plain;charset=utf-8') {
@@ -2375,7 +2496,7 @@ self.addEventListener('fetch', event => {
         spacesStore.activeSpaceId = target.id;
         state = target;
         syncConflictInfo = null;
-        pendingLocalSync = false;
+        pendingLocalSync = loadPendingLocalSync(target.id);
         saveSpacesStore();
         document.getElementById('partnerSecretInput').value = state.roomCode || '';
         if (cloudSettings) {
@@ -2774,6 +2895,7 @@ self.addEventListener('fetch', event => {
         showToast('Настройки сохранены. Проверяем подключение к облаку…', 'info');
       });
 
+      document.getElementById('historyExportCsvBtn').addEventListener('click', exportBudgetCsv);
       document.getElementById('resolveLocalConflictBtn').addEventListener('click', () => resolveSyncConflict('local'));
       document.getElementById('resolveRemoteConflictBtn').addEventListener('click', () => resolveSyncConflict('remote'));
 
@@ -2786,7 +2908,6 @@ self.addEventListener('fetch', event => {
         firestoreDb = null;
         cloudConnectionState = 'offline';
         syncConflictInfo = null;
-        pendingLocalSync = false;
         cloudConnectSequence++;
         cloudSettings = null;
         saveCloudSettings(null);
@@ -2903,6 +3024,16 @@ service cloud.firestore {
         navigator.serviceWorker.register('./sw.js').then(registration => registration.update()).catch(error => console.warn('Service Worker недоступен:', error));
       }
     }
+
+    window.addEventListener('offline', () => {
+      if (cloudSettings) {
+        cloudConnectionState = 'offline';
+        renderCloudUi();
+      }
+    });
+    window.addEventListener('online', () => {
+      if (cloudSettings) connectFirestoreSync(cloudSettings, state);
+    });
 
     populateSelects();
     bindEvents();
