@@ -45,6 +45,9 @@
     }
 
     .category-progress-fill { background-color: #6366f1; }
+    .budget-month-input { padding: 12px; min-height: 44px; }
+    .history-live-card { border: 2px solid #a5b4fc; }
+    .history-live-label { background: #eef2ff; color: #4338ca; padding: 5px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; }
     .receipt-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .receipt-actions button { min-width: 0; }
     .safe-top-bar {
@@ -197,7 +200,7 @@
         </div>
       </div>
 
-      <button type="button" id="openNewMonthSheetBtn" class="ripple-btn inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#e8ebfa] hover:bg-[#dce1f7] text-indigo-950 font-bold text-xs shrink-0" title="Перейти на новый месяц и сбросить отметки оплат">
+      <button type="button" id="openNewMonthSheetBtn" class="ripple-btn inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#e8ebfa] hover:bg-[#dce1f7] text-indigo-950 font-bold text-xs shrink-0" title="Выбрать следующий месяц и сохранить текущий в истории">
         <svg fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
         </svg>
@@ -632,14 +635,14 @@
           <div class="w-11 h-11 rounded-2xl bg-indigo-50 flex items-center justify-center text-xl">🗂️</div>
           <div>
             <div class="flex items-center justify-between gap-2"><h2 class="text-base font-extrabold text-slate-900">История бюджета</h2><button type="button" id="historyExportCsvBtn" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-[11px] font-bold">Экспорт CSV</button></div>
-            <p class="text-xs text-slate-500">Сохранённые итоги завершённых месяцев</p>
+            <p class="text-xs text-slate-500">Текущий бюджет и архив завершённых месяцев</p>
           </div>
         </div>
-        <p id="historySummary" class="text-xs text-slate-500 pt-2">Пока нет сохранённых месяцев</p>
+        <p id="historySummary" class="text-xs text-slate-500 pt-2">Текущий месяц обновляется при каждом изменении.</p>
       </div>
       <div id="historyList" class="space-y-3">
         <div class="bg-white rounded-3xl p-6 text-center text-xs text-slate-400 border border-slate-200/80">
-          История появится после перехода на следующий месяц
+          Загрузка текущего бюджета…
         </div>
       </div>
     </section>
@@ -1025,7 +1028,7 @@
     <div class="bottom-sheet max-w-xl mx-auto" role="dialog" aria-modal="true" aria-labelledby="newMonthSheetTitle">
       <div class="w-10 h-1.5 bg-slate-200 rounded-full mx-auto mb-4"></div>
       <div class="flex items-center justify-between mb-3">
-        <h3 id="newMonthSheetTitle" class="text-lg font-extrabold text-slate-900">Новый месяц и сброс оплат</h3>
+        <h3 id="newMonthSheetTitle" class="text-lg font-extrabold text-slate-900">Закрыть месяц и начать новый</h3>
         <button type="button" id="closeNewMonthSheetBtn" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
       </div>
 
@@ -1034,6 +1037,13 @@
       </p>
 
       <div class="space-y-2.5 mb-4">
+        <div class="rounded-2xl bg-indigo-50 p-3 space-y-2">
+          <p id="closingMonthLabel" class="text-sm font-bold text-indigo-950"></p>
+          <label for="targetBudgetMonth" class="block text-xs font-bold text-slate-700">Открыть бюджет за месяц</label>
+          <input type="month" id="targetBudgetMonth" required class="budget-month-input w-full rounded-xl border border-slate-200 bg-white text-sm font-bold">
+          <p class="text-xs text-slate-600">Можно начать следующий месяц заранее. Прошлые месяцы останутся в истории; повторно открывать их для редактирования нельзя.</p>
+          <p id="targetBudgetMonthHint" class="text-xs text-slate-600" role="status"></p>
+        </div>
         <label class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer">
           <input type="checkbox" id="resetExtraIncomesCheckbox" checked="" class="w-4 h-4 rounded accent-indigo-600">
           <span class="text-xs font-bold text-slate-800">Очистить разовые дополнительные доходы (подарки, помощь)</span>
@@ -1084,7 +1094,7 @@
     const SPACES_STORE_KEY = 'couple_budget_spaces_v2';
     const CLOUD_SETTINGS_KEY = 'couple_budget_cloud_settings_v1';
     const CLIENT_ID_KEY = 'couple_budget_client_id_v1';
-    const CACHE_VERSION = 'family-budget-pwa-v9';
+    const CACHE_VERSION = 'family-budget-pwa-v10';
 
     const CATEGORIES = [
       { id: 'housing', label: 'Жильё и коммуналку', icon: '🏠' },
@@ -1575,31 +1585,56 @@
       }
     }
 
-    function archiveCurrentMonth() {
-      const entry = {
+    function isBudgetMonthKey(value) {
+      return typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+    }
+
+    function nextBudgetMonth(key) {
+      if (!isBudgetMonthKey(key)) return '';
+      const [year, month] = key.split('-').map(Number);
+      if (year === 9999 && month === 12) return '';
+      return String(year + (month === 12 ? 1 : 0)).padStart(4, '0') + '-' + String(month === 12 ? 1 : month + 1).padStart(2, '0');
+    }
+
+    function canOpenBudgetMonth(key, budget) {
+      return isBudgetMonthKey(key) && key > budget.monthKey && !(budget.history || []).some(entry => entry.monthKey >= key);
+    }
+
+    function currentMonthSnapshot() {
+      return {
         monthKey: state.monthKey,
         savedAt: Date.now(),
         ...budgetTotals(state),
         extraIncomes: (state.extraIncomes || []).map(item => ({ title: item.title, amount: normalizeMoney(item.amount), category: item.category })),
         bills: state.bills.map(bill => ({ title: bill.title, amount: bill.amount, category: bill.category, paid: Boolean(bill.paid), oneTime: bill.oneTime === true, purchaseDate: validPurchaseDate(bill.purchaseDate) }))
       };
+    }
+
+    function archiveCurrentMonth() {
+      const entry = currentMonthSnapshot();
       const previous = Array.isArray(state.history) ? state.history : [];
       state.history = [...previous.filter(item => item.monthKey !== entry.monthKey), entry]
         .sort((a, b) => a.monthKey.localeCompare(b.monthKey))
         .slice(-36);
     }
 
-    function performNewMonthReset({ resetExtra = true, resetBase = false } = {}) {
+    function performNewMonthReset({ resetExtra = true, resetBase = false, targetMonth = null } = {}) {
       const currentKey = getCurrentMonthKey();
-      if (state.monthKey >= currentKey) {
-        showToast('Этот месяц ещё не завершён. Архив и сброс доступны после наступления нового месяца.', 'info');
-        return;
+      const targetKey = targetMonth === null ? currentKey : targetMonth;
+      if (!canOpenBudgetMonth(targetKey, state)) {
+        showToast('Выберите месяц после текущего, которого ещё нет в истории.', 'info');
+        return false;
+      }
+      if (targetMonth !== null) {
+        const future = targetKey > currentKey ? '\nНовый бюджет будет открыт раньше календарного месяца.' : '';
+        const skipped = targetKey > nextBudgetMonth(state.monthKey) ? '\nПромежуточные месяцы не будут созданы автоматически.' : '';
+        if (!confirm('Закрыть ' + formatMonthTitle(state.monthKey) + ' и начать ' + formatMonthTitle(targetKey) + '? Текущий бюджет сохранится в истории.' + future + skipped)) return false;
       }
       const unpaidOneTime = state.bills.filter(b => b.oneTime && !b.paid);
-      if (unpaidOneTime.length && !confirm('Есть неоплаченные разовые расходы (' + formatMoney(sumMoney(unpaidOneTime)) + '). Они останутся в истории, но не перейдут в новый месяц. Продолжить?')) return;
+      if (unpaidOneTime.length && !confirm('Есть неоплаченные разовые расходы (' + formatMoney(sumMoney(unpaidOneTime)) + '). Они останутся в истории, но не перейдут в новый месяц. Продолжить?')) return false;
       archiveCurrentMonth();
-      state.monthKey = currentKey;
-      state.dismissedMonthBannerKey = currentKey;
+      state.monthKey = targetKey;
+      state.dismissedMonthBannerKey = targetKey;
       state.bills = state.bills.filter(b => !b.oneTime).map(b => ({ ...b, paid: false }));
 
       if (resetExtra) {
@@ -1613,7 +1648,8 @@
 
       commitStateChange('новый месяц');
       haptic(25);
-      showToast(`Перешли на ${formatMonthTitle(currentKey)} — отметки сброшены`, 'success');
+      showToast(`Перешли на ${formatMonthTitle(targetKey)} — предыдущий месяц сохранён`, 'success');
+      return true;
     }
 
     function commitStateChange(actionLabel = 'обновление') {
@@ -1727,7 +1763,7 @@
 
     function renderAll() {
       document.getElementById('monthTitle').textContent = formatMonthTitle(state.monthKey);
-      document.getElementById('openNewMonthSheetBtn').disabled = state.monthKey >= getCurrentMonthKey();
+      document.getElementById('openNewMonthSheetBtn').disabled = false;
       document.getElementById('spaceHeaderIcon').textContent = state.icon || '💑';
       document.getElementById('spacePillLabel').textContent = state.name || 'Наш бюджет';
 
@@ -1918,23 +1954,17 @@
       const summary = document.getElementById('historySummary');
       if (!list || !summary) return;
 
-      const entries = [...(state.history || [])].sort((a, b) => b.monthKey.localeCompare(a.monthKey));
-      summary.textContent = entries.length
-        ? `Сохранено месяцев: ${entries.length}. Хранятся последние 36 периодов.`
-        : 'Снимок месяца автоматически сохраняется при переходе на следующий месяц.';
-
-      if (!entries.length) {
-        list.innerHTML = `<div class="bg-white rounded-3xl p-6 text-center text-xs text-slate-400 border border-slate-200/80">История пока пуста. Когда наступит новый месяц, итоги предыдущего появятся здесь.</div>`;
-        return;
-      }
+      const archived = [...(state.history || [])].filter(entry => entry.monthKey !== state.monthKey).sort((a, b) => b.monthKey.localeCompare(a.monthKey));
+      const entries = [{ ...currentMonthSnapshot(), live: true }, ...archived];
+      summary.textContent = 'Текущий бюджет обновляется сразу. Завершённых месяцев: ' + archived.length + ' (архив до 36 месяцев).';
 
       list.innerHTML = entries.map(entry => {
         const percent = entry.totalBills > 0 ? Math.min(100, Math.round((entry.paidBills / entry.totalBills) * 100)) : 0;
         return `
-          <article class="bg-white rounded-[26px] p-4 border border-slate-200/70 shadow-sm space-y-3">
+          <article class="bg-white rounded-[26px] p-4 border border-slate-200/70 shadow-sm space-y-3 ${entry.live ? 'history-live-card' : ''}">
             <div class="flex items-center justify-between gap-2">
               <h3 class="text-sm font-extrabold text-slate-900">${escapeHtml(formatMonthTitle(entry.monthKey))}</h3>
-              <span class="text-[10px] font-semibold text-slate-400">Сохранено ${new Date(entry.savedAt).toLocaleDateString('ru-RU')}</span>
+              ${entry.live ? '<span class="history-live-label">Текущий бюджет</span>' : `<span class="text-[10px] font-semibold text-slate-400">Сохранено ${new Date(entry.savedAt).toLocaleDateString('ru-RU')}</span>`}
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div class="rounded-2xl bg-indigo-50 p-3">
@@ -1984,7 +2014,7 @@
                 </div>
               </details>` : ''}
           </article>`;
-      }).join('');
+      }).join('') + (archived.length ? '' : '<p class="text-xs text-slate-600 text-center py-3">Завершённые месяцы появятся здесь после перехода. Текущий бюджет уже показан выше.</p>');
     }
 
     function renderCloudUi() {
@@ -2534,7 +2564,7 @@
     }
 
     function getServiceWorkerContent() {
-      return `const CACHE_NAME = 'family-budget-pwa-v9';
+      return `const CACHE_NAME = 'family-budget-pwa-v10';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', event => {
@@ -3128,7 +3158,29 @@ self.addEventListener('fetch', event => {
 
       // Новый месяц
       const newMonthSheet = document.getElementById('newMonthSheetBackdrop');
-      document.getElementById('openNewMonthSheetBtn').addEventListener('click', () => openSheet(newMonthSheet));
+      const monthInput = document.getElementById('targetBudgetMonth');
+      const monthHint = document.getElementById('targetBudgetMonthHint');
+      function updateTargetMonthHint() {
+        const target = monthInput.value;
+        const valid = canOpenBudgetMonth(target, state);
+        document.getElementById('confirmNewMonthBtn').disabled = !valid;
+        monthHint.textContent = !valid ? 'Выберите новый месяц после текущего, которого нет в архиве.'
+          : 'Будет открыт: ' + formatMonthTitle(target) + (target > getCurrentMonthKey() ? ' (заранее)' : '') + '.';
+      }
+      function openMonthDialog() {
+        const next = nextBudgetMonth(state.monthKey);
+        monthInput.min = next;
+        monthInput.max = '9999-12';
+        monthInput.value = next && getCurrentMonthKey() > next ? getCurrentMonthKey() : next;
+        document.getElementById('closingMonthLabel').textContent = 'Сохранить в истории: ' + formatMonthTitle(state.monthKey);
+        document.getElementById('resetExtraIncomesCheckbox').checked = true;
+        document.getElementById('resetBaseIncomeCheckbox').checked = false;
+        updateTargetMonthHint();
+        openSheet(newMonthSheet);
+      }
+      monthInput.addEventListener('input', updateTargetMonthHint);
+      monthInput.addEventListener('change', updateTargetMonthHint);
+      document.getElementById('openNewMonthSheetBtn').addEventListener('click', openMonthDialog);
       document.getElementById('closeNewMonthSheetBtn').addEventListener('click', () => closeSheet(newMonthSheet));
       document.getElementById('cancelNewMonthBtn').addEventListener('click', () => closeSheet(newMonthSheet));
       newMonthSheet.addEventListener('click', e => {
@@ -3138,12 +3190,11 @@ self.addEventListener('fetch', event => {
       document.getElementById('confirmNewMonthBtn').addEventListener('click', () => {
         const resetExtra = document.getElementById('resetExtraIncomesCheckbox').checked;
         const resetBase = document.getElementById('resetBaseIncomeCheckbox').checked;
-        closeSheet(newMonthSheet);
-        performNewMonthReset({ resetExtra, resetBase });
+        if (performNewMonthReset({ resetExtra, resetBase, targetMonth: monthInput.value })) closeSheet(newMonthSheet);
       });
 
       document.getElementById('bannerConfirmResetBtn').addEventListener('click', () => {
-        performNewMonthReset({ resetExtra: true, resetBase: false });
+        openMonthDialog();
       });
 
       document.getElementById('bannerDismissBtn').addEventListener('click', () => {
