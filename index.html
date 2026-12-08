@@ -736,10 +736,13 @@
             </button>
           </div>
           <p id="cloudPairSummary" class="text-xs text-emerald-800"></p>
+          <p id="cloudConnectionDetail" class="text-xs text-slate-700" role="status" aria-live="polite"></p>
+          <button type="button" id="retryCloudBtn" class="w-full py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold">Повторить синхронизацию</button>
           <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">Ссылка-приглашение даёт полный доступ к этому бюджету. Отправляйте её только доверенным людям; для отзыва доступа создайте новый бюджет/ключ.</p>
           <div id="cloudConflictPanel" class="hidden rounded-2xl border border-amber-300 bg-amber-50 p-3 space-y-2">
             <p class="text-xs font-extrabold text-amber-950">Обнаружены параллельные изменения</p>
-            <p class="text-[11px] text-amber-900">Локальная копия сохранена. Выбери, какую версию оставить в общем бюджете.</p>
+            <p class="text-[11px] text-amber-900">Выберите версию целиком. Перед заменой сохраните резервную копию обеих версий.</p>
+            <button type="button" id="downloadConflictBtn" class="w-full py-2 rounded-xl bg-white border border-amber-300 text-xs font-bold">Скачать обе версии (JSON)</button>
             <div class="grid grid-cols-2 gap-2">
               <button type="button" id="resolveLocalConflictBtn" class="py-2 px-2 rounded-xl bg-white border border-amber-300 text-amber-950 text-[11px] font-bold">Оставить мою</button>
               <button type="button" id="resolveRemoteConflictBtn" class="py-2 px-2 rounded-xl bg-amber-600 text-white text-[11px] font-bold">Взять облачную</button>
@@ -1136,7 +1139,7 @@
     const SPACES_STORE_KEY = 'couple_budget_spaces_v2';
     const CLOUD_SETTINGS_KEY = 'couple_budget_cloud_settings_v1';
     const CLIENT_ID_KEY = 'couple_budget_client_id_v1';
-    const CACHE_VERSION = 'family-budget-pwa-v11';
+    const CACHE_VERSION = 'family-budget-pwa-v12';
 
     const CATEGORIES = [
       { id: 'housing', label: 'Жильё и коммуналку', icon: '🏠' },
@@ -1265,7 +1268,7 @@
         name: String(raw.name || base.name).trim().slice(0, 32) || base.name,
         icon: String(raw.icon || base.icon).slice(0, 6) || base.icon,
         type,
-        roomCode: String(raw.roomCode || base.roomCode).trim().slice(0, 48) || base.roomCode,
+        roomCode: String(raw.roomCode || base.roomCode).trim() || base.roomCode,
         monthKey: typeof raw.monthKey === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw.monthKey) ? raw.monthKey : base.monthKey,
         dismissedMonthBannerKey: typeof raw.dismissedMonthBannerKey === 'string' ? raw.dismissedMonthBannerKey : null,
         incomeMode: raw.incomeMode === 'combined' || type === 'personal' ? 'combined' : 'split',
@@ -1369,19 +1372,30 @@
       }
     }
 
-    function cloudBaselineStorageKey(spaceId = state.id) {
-      return `couple_budget_cloud_baseline_v1_${spaceId}`;
+
+    function cloudBaselineStorageKey(spaceId, projectId, roomId) {
+      return `couple_budget_baseline_v2_${spaceId}_${projectId}_${roomId}`;
+    }
+    function loadCloudBaseline(key) {
+      try {
+        const data = JSON.parse(localStorage.getItem(key) || 'null');
+        return data && Number.isSafeInteger(data.revision) && typeof data.remotePayload === 'string' && typeof data.localPayload === 'string' ? data : null;
+      } catch (_) { return null; }
+    }
+    function saveCloudBaseline(key, baseline) {
+      try { localStorage.setItem(key, JSON.stringify(baseline)); } catch (_) {}
+    }
+    function decideCloudSnapshot({ remote, baseline, localPayload, equal, meaningful, pending, joinOnly }) {
+      if (!remote) return joinOnly || baseline ? 'missing' : 'create';
+      if (equal) return 'ack';
+      if (baseline) {
+        const dirty = pending || localPayload !== baseline.localPayload;
+        if (!dirty) return 'pull';
+        return remote.revision === baseline.revision && remote.payload === baseline.remotePayload ? 'push' : 'conflict';
+      }
+      return pending || meaningful ? 'conflict' : 'pull';
     }
 
-    function loadCloudBaseline(spaceId = state.id) {
-      try { return localStorage.getItem(cloudBaselineStorageKey(spaceId)) === '1'; }
-      catch (_) { return false; }
-    }
-
-    function saveCloudBaseline(spaceId = state.id) {
-      try { localStorage.setItem(cloudBaselineStorageKey(spaceId), '1'); }
-      catch (_) {}
-    }
 
     function hasMeaningfulBudgetData(budget) {
       if (!budget) return false;
@@ -1393,7 +1407,7 @@
         || (budget.bills || []).length !== DEFAULT_BILLS.length
         || (budget.bills || []).some(bill => {
           const defaults = DEFAULT_BILLS.find(item => item.id === bill.id);
-          return (Number(bill.amount) || 0) > 0 || bill.paid || !defaults || bill.title !== defaults.title || bill.category !== defaults.category;
+          return (Number(bill.amount) || 0) > 0 || bill.paid || !defaults || bill.title !== defaults.title || bill.category !== defaults.category || bill.oneTime || bill.purchaseDate;
         });
     }
 
@@ -1426,30 +1440,29 @@
       } catch (_) {}
     }
 
-    function loadCloudSettings() {
-      try {
-        const raw = localStorage.getItem(CLOUD_SETTINGS_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (!parsed || !parsed.config) return null;
-        return {
-          config: parsed.config,
-          secret: String(parsed.secret || state.roomCode || 'our-family-budget').trim()
-        };
-      } catch (_) {
-        return null;
-      }
-    }
 
-    function saveCloudSettings(settings) {
+    function spaceCloudSettingsKey(spaceId = state.id) { return `${CLOUD_SETTINGS_KEY}_space_v2_${spaceId}`; }
+    function loadCloudSettings(spaceId = state.id) {
       try {
-        if (!settings) {
-          localStorage.removeItem(CLOUD_SETTINGS_KEY);
-        } else {
-          localStorage.setItem(CLOUD_SETTINGS_KEY, JSON.stringify(settings));
+        const raw = localStorage.getItem(spaceCloudSettingsKey(spaceId));
+        if (raw !== null) return JSON.parse(raw);
+        // Only migrate the previous global settings if they identify this exact budget.
+        const old = JSON.parse(localStorage.getItem(CLOUD_SETTINGS_KEY) || 'null');
+        const space = spacesStore.spaces.find(item => item.id === spaceId);
+        if (old?.config?.projectId && /^[a-f0-9]{64}$/i.test(old.secret || '') && space &&
+          (space.roomCode === old.secret || (space.roomCode.length === 48 && old.secret.startsWith(space.roomCode)))) {
+          space.roomCode = old.secret;
+          const migrated = { config: old.config, secret: old.secret, joinOnly: false };
+          localStorage.setItem(spaceCloudSettingsKey(spaceId), JSON.stringify(migrated));
+          return migrated;
         }
       } catch (_) {}
+      return null;
     }
+    function saveCloudSettings(settings, spaceId = state.id) {
+      try { localStorage.setItem(spaceCloudSettingsKey(spaceId), JSON.stringify(settings)); } catch (_) {}
+    }
+
 
     let cloudSettings = loadCloudSettings();
     let activeTab = 'overview';
@@ -1468,6 +1481,8 @@
     let syncConflictInfo = null;
     let lastCloudRevision = 0;
     let lastAppliedCloudPayload = null;
+    let syncSession = null;
+    let cloudErrorDetail = '';
 
     function haptic(ms = 12) {
       try {
@@ -2183,7 +2198,8 @@
       const navDot = document.getElementById('cloudNavDot');
       const conflictPanel = document.getElementById('cloudConflictPanel');
       const hasSettings = Boolean(cloudSettings && cloudSettings.config);
-      const connected = cloudConnectionState === 'connected';
+      const connected = cloudConnectionState === 'connected' && !pendingLocalSync;
+      document.getElementById('cloudConnectionDetail').textContent = cloudErrorDetail || (pendingLocalSync && hasSettings ? 'Изменения сохранены локально и ожидают отправки.' : connected ? 'Последняя версия подтверждена сервером.' : '');
 
       navDot.classList.toggle('hidden', !connected);
       connectedCard.classList.toggle('hidden', !hasSettings);
@@ -2192,7 +2208,7 @@
       const status = {
         offline: { label: 'Локально', dot: 'bg-slate-400', text: 'text-xs font-medium text-slate-500 truncate' },
         connecting: { label: 'Подключение…', dot: 'bg-amber-500 pulse-dot', text: 'text-xs font-semibold text-amber-700 truncate' },
-        connected: { label: 'Облако подключено', dot: 'bg-emerald-500 pulse-dot', text: 'text-xs font-semibold text-emerald-700 truncate' },
+        connected: { label: pendingLocalSync ? 'Ожидает синхронизации' : 'Синхронизировано', dot: 'bg-emerald-500 pulse-dot', text: 'text-xs font-semibold text-emerald-700 truncate' },
         error: { label: 'Ошибка облака', dot: 'bg-rose-500', text: 'text-xs font-semibold text-rose-700 truncate' },
         conflict: { label: 'Нужно разрешить конфликт', dot: 'bg-amber-500 pulse-dot', text: 'text-xs font-semibold text-amber-800 truncate' }
       }[cloudConnectionState] || { label: 'Локально', dot: 'bg-slate-400', text: 'text-xs font-medium text-slate-500 truncate' };
@@ -2261,306 +2277,239 @@
       return 'room_' + (hash >>> 0).toString(16);
     }
 
-    async function resolveSecureRoom(db, roomSecret, spaceObj, api) {
-      if (/^[a-f0-9]{64}$/i.test(roomSecret)) {
-        const roomId = await makeRoomDocId(roomSecret);
-        return { roomCode: roomSecret, roomId, ref: api.doc(db, 'couple_budgets', roomId) };
-      }
 
-      const legacyId = makeLegacyRoomDocId(roomSecret);
-      const legacyRef = api.doc(db, 'couple_budgets', legacyId);
-      const migration = await api.runTransaction(db, async transaction => {
-        const legacySnapshot = await transaction.get(legacyRef);
-        const legacyData = legacySnapshot.exists() ? legacySnapshot.data() : {};
-        const existingToken = String(legacyData.migratedToRoomCode || '');
-        if (/^[a-f0-9]{64}$/i.test(existingToken)) {
-          const existingRoomId = await makeRoomDocId(existingToken);
-          return { roomCode: existingToken, roomId: existingRoomId, migrated: false };
-        }
-
-        const nextToken = createSecureRoomCode();
-        const nextRoomId = await makeRoomDocId(nextToken);
-        const nextRef = api.doc(db, 'couple_budgets', nextRoomId);
-        const nextSnapshot = await transaction.get(nextRef);
-        if (!nextSnapshot.exists()) {
-          let sourceState = spaceObj;
-          if (legacyData.payload) {
-            try { sourceState = JSON.parse(legacyData.payload) || spaceObj; } catch (_) {}
-          }
-          const migratedState = { ...sourceState, roomCode: nextToken };
-          transaction.set(nextRef, {
-            payload: JSON.stringify(migratedState),
-            updatedBy: legacyData.updatedBy || spaceObj.updatedBy || clientId,
-            clientId,
-            reason: 'secure-room-migration',
-            updatedAtMs: Date.now(),
-            revision: 1,
-            serverTime: api.serverTimestamp()
-          });
-        }
-        // Replace the legacy document entirely: old payload data is removed after copying.
-        transaction.set(legacyRef, {
-          migratedToRoomCode: nextToken,
-          migratedToRoomId: nextRoomId,
-          migratedAtMs: Date.now()
-        });
-        return { roomCode: nextToken, roomId: nextRoomId, migrated: true };
-      });
-
-      return { ...migration, ref: api.doc(db, 'couple_budgets', migration.roomId) };
+    function stopCloudSession() {
+      cloudConnectSequence++;
+      clearTimeout(syncDebounceTimer);
+      syncDebounceTimer = null;
+      if (unsubscribeFirestore) unsubscribeFirestore();
+      unsubscribeFirestore = null;
+      firestoreDocRef = null;
+      firestoreDb = null;
+      syncSession = null;
+      syncConflictInfo = null;
+      cloudErrorDetail = '';
+      cloudConnectionState = 'offline';
     }
-
-    function preserveSyncConflict(remoteData, roomId) {
-      syncConflictInfo = {
-        roomId,
-        localState: JSON.parse(JSON.stringify(state)),
-        remotePayload: String(remoteData.payload || ''),
-        remoteUpdatedAtMs: Number(remoteData.updatedAtMs) || 0,
-        remoteRevision: Math.max(0, Number(remoteData.revision) || 0),
-        remoteUpdatedBy: String(remoteData.updatedBy || 'Другой участник')
-      };
-      try {
-        localStorage.setItem(`couple_budget_conflict_v1_${roomId}`, JSON.stringify(syncConflictInfo));
-      } catch (error) {
-        console.error('Не удалось сохранить копию конфликта:', error);
-      }
-      lastCloudRevision = Math.max(lastCloudRevision, syncConflictInfo.remoteRevision || 0);
-      lastCloudUpdateMs = Math.max(lastCloudUpdateMs, syncConflictInfo.remoteUpdatedAtMs || 0);
-      lastAppliedCloudPayload = syncConflictInfo.remotePayload;
+    function activeCloudSession(session) {
+      return syncSession === session && state.id === session.spaceId && cloudConnectSequence === session.sequence;
+    }
+    function cloudPayloadState(payload) {
+      const parsed = JSON.parse(payload);
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.bills) || !Array.isArray(parsed.extraIncomes)) throw new Error('INVALID_PAYLOAD');
+      return { ...sanitizeSpace(parsed, state.id, state.name, state.icon, state.type, state.roomCode), id: state.id, roomCode: state.roomCode };
+    }
+    function acknowledgeCloud(session, data, localPayload) {
+      session.baseline = { revision: data.revision, remotePayload: data.payload, localPayload };
+      saveCloudBaseline(session.key, session.baseline);
+      lastCloudRevision = data.revision;
+      lastAppliedCloudPayload = data.payload;
+      lastCloudUpdateMs = Number(data.updatedAtMs) || Date.now();
+    }
+    function preserveSyncConflict(remoteData, session) {
+      if (!activeCloudSession(session)) return;
+      syncConflictInfo = { roomId: session.ref.id, localState: JSON.parse(JSON.stringify(state)), remotePayload: remoteData.payload, remoteRevision: remoteData.revision, remoteUpdatedAtMs: Number(remoteData.updatedAtMs) || 0, remoteUpdatedBy: String(remoteData.updatedBy || 'Другой участник') };
+      session.conflictRemote = remoteData;
       cloudConnectionState = 'conflict';
+      setPendingLocalSync(true);
+      try { localStorage.setItem(session.key + '_conflict', JSON.stringify(syncConflictInfo)); } catch (_) {}
       renderCloudUi();
-      showToast('Изменения с другого устройства сохранены отдельно. Выбери версию.', 'error');
     }
-
     function resolveSyncConflict(choice) {
-      if (!syncConflictInfo) return;
+      const session = syncSession;
+      if (!session || !syncConflictInfo || !session.conflictRemote || !activeCloudSession(session)) return;
+      if (!confirm('Заменить общую версию выбранной целиком? Рекомендуется предварительно скачать обе копии.')) return;
       try {
+        const data = session.conflictRemote;
+        const remoteState = cloudPayloadState(data.payload);
         if (choice === 'remote') {
-          const remote = JSON.parse(syncConflictInfo.remotePayload);
-          state = sanitizeSpace(remote, state.id, remote.name || state.name, remote.icon || state.icon, remote.type || state.type, state.roomCode);
+          state = remoteState;
+          saveSpacesStore();
+          acknowledgeCloud(session, data, JSON.stringify(state));
+          setPendingLocalSync(false);
+        } else {
+          // Only overwrite the exact revision reviewed by the user.
+          acknowledgeCloud(session, data, JSON.stringify(state));
+          setPendingLocalSync(true);
         }
-        localStorage.removeItem(`couple_budget_conflict_v1_${syncConflictInfo.roomId}`);
         syncConflictInfo = null;
+        session.conflictRemote = null;
+        try { localStorage.removeItem(session.key + '_conflict'); } catch (_) {}
+        cloudConnectionState = 'connected';
+        cloudErrorDetail = '';
+        renderAll();
+        if (choice !== 'remote') scheduleCloudPush('выбрана локальная версия');
+        else showToast('Облачная версия принята', 'success');
+      } catch (error) { showToast('Не удалось восстановить выбранную версию', 'error'); }
+    }
+    function processServerSnapshot(session, remote) {
+      if (!activeCloudSession(session)) return;
+      if (remote && (!Number.isSafeInteger(remote.revision) || remote.revision < 1 || typeof remote.payload !== 'string')) throw new Error('INVALID_PAYLOAD');
+      if (session.inFlight) {
+        // A server notification may arrive before the transaction promise settles.
+        session.deferred = { remote };
+        return;
+      }
+      session.ready = true;
+      const localPayload = JSON.stringify(state);
+      const remoteState = remote ? cloudPayloadState(remote.payload) : null;
+      const equal = remoteState && JSON.stringify(remoteState) === localPayload;
+      const financiallyEqual = remoteState && sameFinancialState(state, remoteState);
+      if (syncConflictInfo && remote) {
+        preserveSyncConflict(remote, session);
+        return;
+      }
+      const action = decideCloudSnapshot({ remote, baseline: session.baseline, localPayload,
+        equal: Boolean(equal || financiallyEqual), meaningful: hasMeaningfulBudgetData(state),
+        pending: pendingLocalSync, joinOnly: session.joinOnly });
+      cloudErrorDetail = '';
+      if (action === 'missing') {
+        cloudConnectionState = 'error';
+        cloudErrorDetail = 'Облачный бюджет не найден. Проверьте ссылку или код комнаты. Данные не перезаписаны.';
+      } else if (action === 'conflict') {
+        preserveSyncConflict(remote, session);
+        return;
+      } else if (action === 'pull' || action === 'ack') {
+        if (action === 'pull' || !pendingLocalSync) {
+          state = remoteState;
+          saveSpacesStore();
+        }
+        acknowledgeCloud(session, remote, JSON.stringify(state));
+        session.joinOnly = false;
+        if (cloudSettings?.joinOnly) { cloudSettings.joinOnly = false; saveCloudSettings(cloudSettings); }
+        setPendingLocalSync(false);
+        cloudConnectionState = 'connected';
+        renderAll();
+      } else {
         cloudConnectionState = 'connected';
         setPendingLocalSync(true);
-        commitStateChange(choice === 'remote' ? 'принята облачная версия' : 'оставлена локальная версия');
-        showToast('Версия сохранена и отправлена в облако', 'success');
-      } catch (error) {
-        console.error('Ошибка разрешения конфликта:', error);
-        showToast('Не удалось восстановить выбранную версию', 'error');
+        scheduleCloudPush(action === 'create' ? 'init' : 'offline-changes');
       }
+      renderCloudUi();
     }
-
     function scheduleCloudPush(reason = 'update') {
-      if (!firestoreDocRef || !firestoreDb || !firestoreApi || isApplyingRemoteState || syncConflictInfo) return;
+      const session = syncSession;
+      if (!session || !activeCloudSession(session) || !session.ready || session.inFlight || syncConflictInfo || !navigator.onLine || cloudConnectionState !== 'connected' || !pendingLocalSync) return;
       clearTimeout(syncDebounceTimer);
       syncDebounceTimer = setTimeout(async () => {
-        const targetRef = firestoreDocRef;
-        const localStamp = Number(state.updatedAt) || Date.now();
+        if (!activeCloudSession(session) || session.inFlight || syncConflictInfo || !navigator.onLine || cloudConnectionState !== 'connected' || !pendingLocalSync) return;
         const payload = JSON.stringify(state);
-        const api = firestoreApi;
+        const updatedBy = state.updatedBy || clientId;
+        const baseline = session.baseline;
+        const api = session.api;
+        session.inFlight = true;
+        let written;
         try {
-          await api.runTransaction(firestoreDb, async transaction => {
-            const snapshot = await transaction.get(targetRef);
-            const remote = snapshot.exists() ? snapshot.data() : null;
-            const remoteStamp = remote ? Number(remote.updatedAtMs) || 0 : 0;
-            if (syncConflictInfo) throw new Error('SYNC_CONFLICT');
-            if (remote && Number(remote.revision || 0) > lastCloudRevision) {
-              throw new Error('SYNC_CONFLICT');
-            }
-            transaction.set(targetRef, {
-              payload,
-              updatedBy: state.updatedBy || clientId,
-              clientId,
-              reason,
-              updatedAtMs: Date.now(),
-              revision: Math.max(0, Number(remote && remote.revision) || 0) + 1,
-              serverTime: api.serverTimestamp()
-            });
+          if (new TextEncoder().encode(payload).length >= 850000) throw new Error('BUDGET_TOO_LARGE');
+          written = await api.runTransaction(session.db, async tx => {
+            if (!activeCloudSession(session)) throw new Error('SESSION_CHANGED');
+            const snap = await tx.get(session.ref);
+            const remote = snap.exists() ? snap.data() : null;
+            if (!activeCloudSession(session)) throw new Error('SESSION_CHANGED');
+            if (baseline ? (!remote || remote.revision !== baseline.revision || remote.payload !== baseline.remotePayload) : Boolean(remote)) throw new Error('SYNC_CONFLICT');
+            const data = { payload, updatedBy, clientId, reason, updatedAtMs: Date.now(), revision: (baseline?.revision || 0) + 1 };
+            tx.set(session.ref, { ...data, serverTime: api.serverTimestamp() });
+            return data;
           });
-          if (Number(state.updatedAt) === localStamp) {
-            lastCloudRevision += 1;
-            lastCloudUpdateMs = Date.now();
-            lastAppliedCloudPayload = payload;
-            saveCloudBaseline(state.id);
-            setPendingLocalSync(false);
-          }
+          if (!activeCloudSession(session)) return;
+          acknowledgeCloud(session, written, payload);
+          setPendingLocalSync(JSON.stringify(state) !== payload);
+          cloudConnectionState = 'connected';
+          cloudErrorDetail = '';
         } catch (err) {
-          if (err && err.message === 'SYNC_CONFLICT') {
+          if (!activeCloudSession(session)) return;
+          if (err.message === 'SYNC_CONFLICT') {
             try {
-              const snapshot = await api.getDoc(targetRef);
-              if (snapshot.exists()) preserveSyncConflict(snapshot.data(), targetRef.id);
-            } catch (readError) {
-              console.error('Не удалось получить конфликтующую версию:', readError);
-            }
+              const snap = await api.getDocFromServer(session.ref);
+              if (!activeCloudSession(session)) return;
+              if (snap.exists()) preserveSyncConflict(snap.data(), session);
+              else { cloudConnectionState = 'error'; cloudErrorDetail = 'Облачная версия удалена. Локальные данные сохранены.'; }
+            } catch (_) { cloudConnectionState = 'error'; cloudErrorDetail = 'Не удалось проверить серверную версию. Повторите подключение.'; }
           } else {
-            cloudConnectionState = 'error';
+            cloudConnectionState = navigator.onLine ? 'error' : 'offline';
+            cloudErrorDetail = err.message === 'BUDGET_TOO_LARGE' ? 'Бюджет слишком велик для одного облачного документа. Локальная копия сохранена.' : 'Отправка не подтверждена. Локальная копия сохранена; повторите подключение.';
+          }
+        } finally {
+          session.inFlight = false;
+          if (activeCloudSession(session)) {
+            const deferred = session.deferred;
+            session.deferred = null;
+            if (deferred && cloudConnectionState === 'connected' && (!written || !deferred.remote || deferred.remote.revision >= written.revision)) {
+              try { processServerSnapshot(session, deferred.remote); } catch (_) { cloudConnectionState = 'error'; }
+            }
             renderCloudUi();
-            console.error('Ошибка отправки в облако:', err);
-            showToast('Не удалось сохранить изменения в облаке. Локальная копия сохранена.', 'error');
+            if (pendingLocalSync && cloudConnectionState === 'connected') scheduleCloudPush('pending');
           }
         }
       }, 350);
     }
-
     async function connectFirestoreSync(settings, spaceObj = state) {
-      const sequence = ++cloudConnectSequence;
-      if (!navigator.onLine) {
-        cloudConnectionState = 'offline';
+      stopCloudSession();
+      const sequence = cloudConnectSequence;
+      const spaceId = spaceObj.id;
+      const secret = String(settings?.secret || spaceObj.roomCode || '').trim();
+      const stillActive = () => sequence === cloudConnectSequence && state.id === spaceId;
+      pendingLocalSync = loadPendingLocalSync(spaceId);
+      if (!/^[a-f0-9]{64}$/i.test(secret)) {
+        cloudConnectionState = 'error';
+        cloudErrorDetail = 'Нужен полный 64-символьный ключ приглашения. Старые короткие ключи не мигрируют автоматически.';
         renderCloudUi();
         return;
       }
+      if (!navigator.onLine) { renderCloudUi(); return; }
+      cloudConnectionState = 'connecting';
+      renderCloudUi();
       try {
-        if (typeof unsubscribeFirestore === 'function') {
-          unsubscribeFirestore();
-          unsubscribeFirestore = null;
-        }
-        firestoreDocRef = null;
-        firestoreDb = null;
-        cloudConnectionState = 'connecting';
-        renderCloudUi();
-
         const [appSdk, authSdk, dbSdk] = await Promise.all([
           import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
           import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
           import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')
         ]);
-        if (sequence !== cloudConnectSequence) return;
-
-        firebaseAppSdk = appSdk;
-        firebaseAuthSdk = authSdk;
-        firestoreApi = dbSdk;
-        const appName = 'family-budget-' + (settings.config.projectId || 'app');
+        if (!stillActive()) return;
+        const appName = 'family-budget-' + settings.config.projectId;
         const fbApp = appSdk.getApps().find(app => app.name === appName) || appSdk.initializeApp(settings.config, appName);
         const auth = authSdk.getAuth(fbApp);
+        await auth.authStateReady();
         if (!auth.currentUser) await authSdk.signInAnonymously(auth);
-        if (sequence !== cloudConnectSequence) return;
-
-        firestoreDb = dbSdk.getFirestore(fbApp);
-        const resolvedRoom = await resolveSecureRoom(firestoreDb, (spaceObj && spaceObj.roomCode) || settings.secret || '', spaceObj, dbSdk);
-        if (sequence !== cloudConnectSequence) return;
-
-        if (resolvedRoom.roomCode !== state.roomCode) {
-          state.roomCode = resolvedRoom.roomCode;
-          settings.secret = resolvedRoom.roomCode;
-          if (cloudSettings) {
-            cloudSettings.secret = resolvedRoom.roomCode;
-            saveCloudSettings(cloudSettings);
-          }
-          saveSpacesStore();
-          const secretInput = document.getElementById('partnerSecretInput');
-          if (secretInput) secretInput.value = resolvedRoom.roomCode;
-          showToast('Создана новая защищённая ссылка. Отправь её участникам бюджета.', 'success');
-        }
-
-        firestoreDocRef = resolvedRoom.ref;
-        let cloudBaselineEstablished = loadCloudBaseline(state.id);
-        lastCloudUpdateMs = 0;
-        lastCloudRevision = 0;
-        lastAppliedCloudPayload = null;
-        pendingLocalSync = loadPendingLocalSync(state.id);
-        syncConflictInfo = null;
-        try {
-          const savedConflict = localStorage.getItem(`couple_budget_conflict_v1_${firestoreDocRef.id}`);
-          if (savedConflict) {
-            const parsedConflict = JSON.parse(savedConflict);
-            if (parsedConflict && parsedConflict.roomId === firestoreDocRef.id && parsedConflict.remotePayload) {
-              syncConflictInfo = parsedConflict;
-              lastCloudRevision = Math.max(lastCloudRevision, Number(parsedConflict.remoteRevision) || 0);
-              lastCloudUpdateMs = Math.max(lastCloudUpdateMs, Number(parsedConflict.remoteUpdatedAtMs) || 0);
-              lastAppliedCloudPayload = String(parsedConflict.remotePayload || '');
-            }
-          }
-        } catch (_) {}
-
-        unsubscribeFirestore = dbSdk.onSnapshot(firestoreDocRef, snapshot => {
-          if (sequence !== cloudConnectSequence || state.id !== spaceObj.id) return;
-          cloudConnectionState = 'connected';
-          if (!snapshot.exists()) {
-            renderCloudUi();
-            if (!pendingLocalSync) setPendingLocalSync(true);
-            scheduleCloudPush('init');
+        if (!stillActive()) return;
+        const db = dbSdk.getFirestore(fbApp);
+        const roomId = await makeRoomDocId(secret);
+        if (!stillActive()) return;
+        const ref = dbSdk.doc(db, 'couple_budgets', roomId);
+        const key = cloudBaselineStorageKey(spaceId, settings.config.projectId, roomId);
+        const session = { sequence, spaceId, ref, db, api: dbSdk, key, baseline: loadCloudBaseline(key), ready: false, inFlight: false, joinOnly: Boolean(settings.joinOnly) };
+        syncSession = session;
+        firestoreDocRef = ref;
+        firestoreDb = db;
+        firestoreApi = dbSdk;
+        unsubscribeFirestore = dbSdk.onSnapshot(ref, { includeMetadataChanges: true }, snapshot => {
+          if (!activeCloudSession(session)) return;
+          if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
+            if (!session.ready) { cloudConnectionState = 'connecting'; renderCloudUi(); }
             return;
           }
-
-          const data = snapshot.data();
-          if (!data || !data.payload) {
-            renderCloudUi();
-            return;
-          }
-
-          try {
-            const remoteParsed = JSON.parse(data.payload);
-            const remoteState = sanitizeSpace(
-              remoteParsed,
-              state.id,
-              remoteParsed.name || state.name,
-              remoteParsed.icon || state.icon,
-              remoteParsed.type || state.type,
-              state.roomCode
-            );
-            const remoteStamp = Number(data.updatedAtMs) || Number(remoteState.updatedAt) || 0;
-            const remoteRevision = Math.max(0, Number(data.revision) || 0);
-            lastCloudUpdateMs = Math.max(lastCloudUpdateMs, remoteStamp);
-
-            if (syncConflictInfo) {
-              cloudConnectionState = 'conflict';
-              renderCloudUi();
-              return;
-            }
-
-            if (pendingLocalSync && data.payload !== JSON.stringify(state)) {
-              preserveSyncConflict(data, firestoreDocRef.id);
-              return;
-            }
-
-            if (!pendingLocalSync && !cloudBaselineEstablished && hasMeaningfulBudgetData(state) && !sameFinancialState(state, remoteState)) {
-              preserveSyncConflict(data, firestoreDocRef.id);
-              return;
-            }
-
-            if (!pendingLocalSync && data.payload !== lastAppliedCloudPayload) {
-              isApplyingRemoteState = true;
-              state = { ...remoteState, id: state.id };
-              saveSpacesStore();
-              checkCalendarMonthChange();
-              queueMicrotask(() => { isApplyingRemoteState = false; });
-            }
-
-            lastAppliedCloudPayload = data.payload;
-            lastCloudRevision = Math.max(lastCloudRevision, remoteRevision);
-            cloudBaselineEstablished = true;
-            saveCloudBaseline(state.id);
-            setPendingLocalSync(false);
-            cloudConnectionState = 'connected';
-            renderAll();
-            renderCloudUi();
-          } catch (error) {
-            console.error('Ошибка чтения данных из облака:', error);
-            cloudConnectionState = 'error';
-            renderCloudUi();
-          }
+          try { processServerSnapshot(session, snapshot.exists() ? snapshot.data() : null); }
+          catch (_) { cloudConnectionState = 'error'; cloudErrorDetail = 'Облачные данные имеют неподдерживаемый формат. Локальная копия сохранена.'; renderCloudUi(); }
         }, error => {
-          if (sequence !== cloudConnectSequence) return;
+          if (!activeCloudSession(session)) return;
           cloudConnectionState = 'error';
+          cloudErrorDetail = 'Firebase: ' + (error.code || 'ошибка доступа') + '. Проверьте Authentication и Firestore Rules.';
           renderCloudUi();
-          console.error('Ошибка подписки Firestore:', error);
-          showToast('Проверь Firebase Authentication и правила Firestore', 'error');
         });
-        renderCloudUi();
       } catch (error) {
-        if (sequence !== cloudConnectSequence) return;
+        if (!stillActive()) return;
         cloudConnectionState = 'error';
+        cloudErrorDetail = 'Firebase: ' + (error.code || 'не удалось подключиться') + '. Проверьте настройки и интернет.';
         renderCloudUi();
-        console.error('Ошибка инициализации Firebase:', error);
-        showToast('Не удалось подключить облако. Проверь настройки Firebase.', 'error');
       }
     }
 
+
     function buildSpaceShareUrl(spaceObj = state) {
       try {
-        if (!cloudSettings || !cloudSettings.config) {
-          showToast('Сначала подключите Firebase, чтобы создать ссылку общего доступа.', 'error');
+        const shareSettings = spaceObj.id === state.id ? cloudSettings : loadCloudSettings(spaceObj.id);
+        if (!shareSettings?.config || !/^[a-f0-9]{64}$/i.test(spaceObj.roomCode)) {
+          showToast('Сначала подключите этот бюджет к Firebase.', 'error');
           return '';
         }
         const payload = {
@@ -2571,66 +2520,62 @@
             type: spaceObj.type,
             roomCode: spaceObj.roomCode
           },
-          config: cloudSettings && cloudSettings.config ? cloudSettings.config : null
+          config: shareSettings.config
         };
         const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
         const url = new URL(window.location.href);
-        url.searchParams.set('pair', encoded);
+        url.searchParams.delete('pair');
+        url.hash = 'pair=' + encodeURIComponent(encoded);
         return url.toString();
       } catch (_) {
-        return window.location.href;
+        return '';
       }
     }
 
+
+
+
     function checkInviteUrlParams() {
       try {
-        const params = new URLSearchParams(window.location.search);
-        const pairParam = params.get('pair');
-        if (!pairParam) return;
-        const decodedJson = decodeURIComponent(escape(atob(pairParam)));
-        const parsed = JSON.parse(decodedJson);
-        if (!parsed) return;
-        const cleanUrl = new URL(window.location.href);
-        cleanUrl.searchParams.delete('pair');
-        window.history.replaceState({}, '', cleanUrl.toString());
-
-        // Поддержка нового формата (с поддержкой любого бюджета) и старого формата пары
-        if (parsed.space && parsed.space.roomCode) {
-          const roomCode = String(parsed.space.roomCode).trim();
-          const newId = 'shared_' + roomCode.toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 24) + '_' + Math.random().toString(36).slice(2, 5);
-          const importedSpace = sanitizeSpace(
-            parsed.snapshot && !parsed.config ? parsed.snapshot : {},
-            newId,
-            parsed.space.name || 'Общий бюджет',
-            parsed.space.icon || '👥',
-            parsed.space.type || 'shared',
-            roomCode
-          );
-          spacesStore.spaces.unshift(importedSpace);
-          spacesStore.activeSpaceId = importedSpace.id;
-          state = importedSpace;
-          saveSpacesStore();
-
-          if (parsed.config && parsed.config.projectId) {
-            cloudSettings = { secret: roomCode, config: parsed.config };
-            saveCloudSettings(cloudSettings);
-            document.getElementById('partnerSecretInput').value = roomCode;
-            document.getElementById('firebaseConfigInput').value = JSON.stringify(parsed.config, null, 2);
-          }
-          showToast(`Открыт бюджет «${state.name}» 🎉`, 'success');
-        } else if (parsed.s && parsed.c && parsed.c.projectId) {
-          cloudSettings = {
-            secret: String(parsed.s).trim(),
-            config: parsed.c
-          };
-          state.roomCode = cloudSettings.secret;
-          saveCloudSettings(cloudSettings);
-          saveSpacesStore();
-          document.getElementById('partnerSecretInput').value = cloudSettings.secret;
-          document.getElementById('firebaseConfigInput').value = JSON.stringify(cloudSettings.config, null, 2);
-          showToast('Ссылка распознана. Подключаем бюджет…', 'info');
+        const url = new URL(window.location.href);
+        const pair = url.hash.startsWith('#pair=') ? decodeURIComponent(url.hash.slice(6)) : url.searchParams.get('pair');
+        if (!pair) return;
+        url.searchParams.delete('pair');
+        url.hash = '#cloud';
+        window.history.replaceState({}, '', url.toString());
+        const parsed = JSON.parse(decodeURIComponent(escape(atob(pair))));
+        const roomCode = String(parsed?.space?.roomCode || '').trim();
+        const config = parsed?.config;
+        if (!/^[a-f0-9]{64}$/i.test(roomCode) || !config?.projectId || !config?.apiKey) {
+          showToast('Старая или недействительная ссылка. Запросите новое приглашение.', 'error');
+          return;
         }
-      } catch (_) {}
+        if (!confirm('Открыть приглашение в бюджет «' + String(parsed.space.name || 'Общий бюджет').slice(0,32) + '»?')) return;
+        const existing = spacesStore.spaces.find(item => item.roomCode === roomCode && loadCloudSettings(item.id)?.config?.projectId === config.projectId);
+        if (existing) state = existing;
+        else {
+          state = sanitizeSpace({}, 'shared_' + createSecureRoomCode().slice(0,20), parsed.space.name || 'Общий бюджет', parsed.space.icon || '👥', parsed.space.type || 'shared', roomCode);
+          spacesStore.spaces.unshift(state);
+        }
+        saveSpacesStore();
+        cloudSettings = { secret: roomCode, config, joinOnly: !existing };
+        saveCloudSettings(cloudSettings);
+        refreshCloudInputs();
+        showToast('Приглашение принято. Проверяем облачный бюджет…', 'info');
+      } catch (_) { showToast('Не удалось открыть приглашение', 'error'); }
+    }
+
+    function refreshCloudInputs() {
+      document.getElementById('partnerSecretInput').value = state.roomCode || '';
+      document.getElementById('firebaseConfigInput').value = cloudSettings?.config ? JSON.stringify(cloudSettings.config, null, 2) : '';
+    }
+
+    function activateCloudForCurrentBudget() {
+      stopCloudSession();
+      cloudSettings = loadCloudSettings();
+      pendingLocalSync = loadPendingLocalSync();
+      refreshCloudInputs();
+      if (cloudSettings) connectFirestoreSync(cloudSettings, state);
     }
 
     function copyTextFallback(text, successMsg = 'Скопировано!') {
@@ -2722,7 +2667,7 @@
     }
 
     function getServiceWorkerContent() {
-      return `const CACHE_NAME = 'family-budget-pwa-v11';
+      return `const CACHE_NAME = 'family-budget-pwa-v12';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', event => {
@@ -2964,13 +2909,8 @@ self.addEventListener('fetch', event => {
         saveSpacesStore();
         spacesStore.activeSpaceId = target.id;
         state = target;
-        syncConflictInfo = null;
-        pendingLocalSync = loadPendingLocalSync(target.id);
         saveSpacesStore();
-        document.getElementById('partnerSecretInput').value = state.roomCode || '';
-        if (cloudSettings) {
-          connectFirestoreSync({ ...cloudSettings, secret: state.roomCode }, state);
-        }
+        activateCloudForCurrentBudget();
         renderAll();
         checkCalendarMonthChange();
         closeSheet(document.getElementById('spacesSheetBackdrop'));
@@ -2997,7 +2937,9 @@ self.addEventListener('fetch', event => {
         if (state.id === id) {
           state = spacesStore.spaces[0];
           spacesStore.activeSpaceId = state.id;
+          activateCloudForCurrentBudget();
         }
+        saveCloudSettings(null, id);
         saveSpacesStore();
         renderAll();
         showToast('Бюджет удалён', 'info');
@@ -3090,10 +3032,7 @@ self.addEventListener('fetch', event => {
 
           document.getElementById('newSpaceNameInput').value = '';
           document.getElementById('partnerSecretInput').value = state.roomCode;
-          if (cloudSettings) {
-            connectFirestoreSync({ ...cloudSettings, secret: state.roomCode }, state);
-            scheduleCloudPush('create-space');
-          }
+          activateCloudForCurrentBudget();
           closeSheet(spacesSheet);
           renderAll();
           showToast(`Создан бюджет «${state.name}»`, 'success');
@@ -3384,8 +3323,8 @@ self.addEventListener('fetch', event => {
         const rawConfig = document.getElementById('firebaseConfigInput').value.trim();
         const parsedConfig = parseFirebaseConfigInput(rawConfig) || (cloudSettings && cloudSettings.config ? cloudSettings.config : null);
 
-        if (!secret) {
-          showToast('Введите код комнаты или секретное слово', 'error');
+        if (!/^[a-f0-9]{64}$/i.test(secret)) {
+          showToast('Введите полный 64-символьный ключ. Для нового локального бюджета создайте новый бюджет.', 'error');
           return;
         }
         if (!parsedConfig) {
@@ -3393,12 +3332,13 @@ self.addEventListener('fetch', event => {
           return;
         }
 
+        if (secret !== state.roomCode && !confirm('Подключить этот локальный бюджет к другой комнате? При различии данных потребуется выбрать версию.')) return;
+        stopCloudSession();
         state.roomCode = secret;
-        cloudSettings = { secret, config: parsedConfig };
+        cloudSettings = { secret, config: parsedConfig, joinOnly: false };
         saveCloudSettings(cloudSettings);
         saveSpacesStore();
         connectFirestoreSync(cloudSettings, state);
-        scheduleCloudPush('connect');
         renderAll();
         showToast('Настройки сохранены. Проверяем подключение к облаку…', 'info');
       });
@@ -3428,19 +3368,17 @@ self.addEventListener('fetch', event => {
       document.getElementById('resolveRemoteConflictBtn').addEventListener('click', () => resolveSyncConflict('remote'));
 
       document.getElementById('disconnectCloudBtn').addEventListener('click', () => {
-        if (typeof unsubscribeFirestore === 'function') {
-          unsubscribeFirestore();
-          unsubscribeFirestore = null;
-        }
-        firestoreDocRef = null;
-        firestoreDb = null;
-        cloudConnectionState = 'offline';
-        syncConflictInfo = null;
-        cloudConnectSequence++;
+        stopCloudSession();
         cloudSettings = null;
         saveCloudSettings(null);
         renderAll();
-        showToast('Облако отключено', 'info');
+        showToast('Облако отключено для этого бюджета', 'info');
+      });
+      document.getElementById('retryCloudBtn').addEventListener('click', () => {
+        if (cloudSettings) connectFirestoreSync(cloudSettings, state);
+      });
+      document.getElementById('downloadConflictBtn').addEventListener('click', () => {
+        if (syncConflictInfo) downloadFile('budget-conflict.json', JSON.stringify({ local: state, remote: JSON.parse(syncConflictInfo.remotePayload) }, null, 2), 'application/json');
       });
 
       document.getElementById('copyFirestoreRulesBtn').addEventListener('click', () => {
@@ -3554,7 +3492,7 @@ service cloud.firestore {
 
     window.addEventListener('offline', () => {
       if (cloudSettings) {
-        cloudConnectionState = 'offline';
+        stopCloudSession();
         renderCloudUi();
       }
     });
