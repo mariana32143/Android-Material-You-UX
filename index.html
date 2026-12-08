@@ -1,822 +1,8 @@
 <!DOCTYPE html>
-<html lang="ru"><head><script data-bard-client-injected="true">(function(firebaseConfig, initialAuthToken, appId) {
-        window.__firebase_config = firebaseConfig;
-        window.__initial_auth_token = initialAuthToken;
-        window.__app_id = appId;
-            })("\n{\n  \"apiKey\": \"AIzaSyCqyCcs2R2e7AegGjvFAwG98wlamtbHvZY\",\n  \"authDomain\": \"bard-frontend.firebaseapp.com\",\n  \"projectId\": \"bard-frontend\",\n  \"storageBucket\": \"bard-frontend.firebasestorage.app\",\n  \"messagingSenderId\": \"175205271074\",\n  \"appId\": \"1:175205271074:web:2b7bd4d34d33bf38e6ec7b\"\n}\n","eyJhbGciOiJSUzI1NiIsImtpZCI6ImU1MzJlZTE3NDhmMzVlYzA5NDhjNzI4ODgzMWYwYjZmZTU3OThhZWIiLCJ0eXAiOiJKV1QifQ.eyJzdWIiOiJmaXJlYmFzZS1hZG1pbnNkay1mYnN2Y0BiYXJkLWZyb250ZW5kLmlhbS5nc2VydmljZWFjY291bnQuY29tIiwiYXVkIjoiaHR0cHM6Ly9pZGVudGl0eXRvb2xraXQuZ29vZ2xlYXBpcy5jb20vZ29vZ2xlLmlkZW50aXR5LmlkZW50aXR5dG9vbGtpdC52MS5JZGVudGl0eVRvb2xraXQiLCJ1aWQiOiIwNDUxOTY0NjE3MTM2MjI3Njc1NCIsImlzcyI6ImZpcmViYXNlLWFkbWluc2RrLWZic3ZjQGJhcmQtZnJvbnRlbmQuaWFtLmdzZXJ2aWNlYWNjb3VudC5jb20iLCJjbGFpbXMiOnsiYXBwSWQiOiJjXzc4YzRkZjgxYmU2MTdjYWFfZmFtaWx5X2J1ZGdldC5odG1sLTMyOCJ9LCJleHAiOjE3OTY3MjQ0OTQsImlhdCI6MTc5NjcyMDg5NCwiYWxnIjoiUlMyNTYifQ.JJLhs1Jo-TULYMw9GS_J9NL8EdbsnoGCmWXM1vQE5GMvkXudZP_Q5npE0pxj3dJl6p347xZNrAMu9Y9AC4O4s0a559X3HR39YszN4i_GiegMDdc6SNOznERCo6D1JeQ6kJtdbIH6EE-LCC5q-FTQpgMxhvURdWfbOqt17Eki5pIaEUZ50czwRmB9qpLAZUg-N4ZQCB0F1aJNkmpb0bjOa2jcsmibhilWbB02rbmSTq_enbPwQOBaD24D78jLzvOKb5o8XveF8bYJFYA5gtNgy5uSXsD8vTBN6-xKJ18pGpgY8iMzcfY4uDPQJqQzG0oytHM0T25SKc2JcqeIvjpwiQ","c_78c4df81be617caa_family_budget.html-328")</script><script data-bard-client-injected="true">
-  document.addEventListener('input', (event) => {
-    if (event.target && (event.target.isContentEditable || event.target.hasAttribute('contenteditable'))) {
-      const clonedDoc = document.cloneNode(true);
-      const injectedScripts = clonedDoc.querySelectorAll('[data-bard-client-injected="true"]');
-      injectedScripts.forEach(el => el.remove());
-      window.parent.postMessage({
-        type: 'inlineEdit',
-        html: '<!DOCTYPE html>\n' + clonedDoc.documentElement.outerHTML
-      }, '*');
-    }
-  });
-</script><script data-bard-client-injected="true">(function(){'use strict';window.addEventListener("message",a=>{a.data&&a.data.type==="SUPPLEMENTAL_DATA_UPDATE"&&window.dispatchEvent(new CustomEvent("supplementaldataupdate",{detail:a.data.data}))});}).call(this);
-</script><script data-bard-client-injected="true">(function() {
-  const SCROLL_KEYS = new Set([
-    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-    ' ', 'Spacebar', 'PageUp', 'PageDown', 'Home', 'End',
-  ]);
-  const HORIZONTAL_KEYS = new Set(['ArrowLeft', 'ArrowRight']);
-
-  function isTextEntryTarget(target) {
-    if (!target) return false;
-    const tagName = target.tagName;
-    return tagName === 'INPUT' || tagName === 'TEXTAREA' ||
-        tagName === 'SELECT' || target.isContentEditable === true;
-  }
-
-  // An element absorbs the key only if it both overflows on the axis being
-  // scrolled and is configured to scroll on that axis. The cheap dimension
-  // test runs first because getComputedStyle forces a style recalc, and this
-  // runs on every keypress. Each axis is read from its own longhand: the
-  // 'overflow' shorthand serializes as two values when the axes differ, which
-  // is the common 'overflow-x: hidden; overflow-y: auto' pane.
-  function canScroll(node, horizontal) {
-    const overflows = horizontal ? node.scrollWidth > node.clientWidth
-                                 : node.scrollHeight > node.clientHeight;
-    if (!overflows) return false;
-    const style = window.getComputedStyle(node);
-    const overflow = horizontal ? style.overflowX : style.overflowY;
-    return overflow === 'auto' || overflow === 'scroll';
-  }
-
-  // Walks up from the event target so nested scrollers keep their behavior.
-  // <body> is included because pages that pin the root height make it the
-  // scroll container.
-  function hasScrollableAncestor(target, horizontal) {
-    let node = target;
-    while (node && node !== document.documentElement) {
-      if (canScroll(node, horizontal)) return true;
-      node = node.parentElement;
-    }
-    return false;
-  }
-
-  function rootCanScroll(horizontal) {
-    const scroller = document.scrollingElement || document.documentElement;
-    if (!scroller) return false;
-    // Tolerate a pixel of rounding so subpixel layouts do not look scrollable.
-    return horizontal ? scroller.scrollWidth > window.innerWidth + 1
-                      : scroller.scrollHeight > window.innerHeight + 1;
-  }
-
-  window.addEventListener('keydown', function(event) {
-    if (!SCROLL_KEYS.has(event.key)) return;
-    if (event.defaultPrevented) return;
-    // Alt and Meta turn arrows into browser history navigation, and Ctrl is
-    // reserved for shortcuts, so none of them are scroll intent.
-    if (event.altKey || event.metaKey || event.ctrlKey) return;
-
-    const target = event.target;
-    if (isTextEntryTarget(target)) return;
-
-    // Anything that can still absorb the scroll gets to keep it.
-    const horizontal = HORIZONTAL_KEYS.has(event.key);
-    if (rootCanScroll(horizontal)) return;
-    if (hasScrollableAncestor(target, horizontal)) return;
-
-    event.preventDefault();
-  }, {capture: true, passive: false});
-})();</script><script data-bard-client-injected="true">(function() {
-  // Ensure this script is executed only once
-  if (window.firebaseAuthBridgeScriptLoaded) {
-    return;
-  }
-  window.firebaseAuthBridgeScriptLoaded = true;
-
-  let nextTokenPromiseId = 0;
-
-  // Stores { resolve, reject } for ongoing token requests
-  const pendingTokenPromises = {};
-
-  // Listen for messages from the Host Application
-  window.addEventListener('message', function(event) {
-
-    const messageData = event.data;
-
-  if (messageData && messageData.type === 'RESOLVE_NEW_FIREBASE_TOKEN') {
-      const { success, token, error, promiseId } = messageData ?? {};
-      if (pendingTokenPromises[promiseId]) {
-        if (success) {
-          pendingTokenPromises[promiseId].resolve(token);
-        } else {
-          pendingTokenPromises[promiseId].reject(new Error(error || 'Token refresh failed from host.'));
-        }
-        delete pendingTokenPromises[promiseId];
-      }
-    }
-  });
-
-  // Expose a function for the Generated App to request a new Firebase token
-  window.requestNewFirebaseToken = function() {
-    const currentPromiseId = nextTokenPromiseId++;
-    const promise = new Promise((resolve, reject) => {
-      pendingTokenPromises[currentPromiseId] = { resolve, reject };
-    });
-    if (window.parent && window.parent !== window) {
-      window.parent.postMessage({
-        type: 'REQUEST_NEW_FIREBASE_TOKEN',
-        promiseId: currentPromiseId
-      }, '*');
-    } else {
-      pendingTokenPromises[currentPromiseId].reject(new Error('No parent window to request token from.'));
-      delete pendingTokenPromises[currentPromiseId];
-    }
-    return promise;
-  };
-})();</script><script data-bard-client-injected="true">
-let realOriginalGetUserMedia = null;
-if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-  realOriginalGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-}
-
-(function() {
-  if (navigator.mediaDevices && navigator.mediaDevices.__proto__) {
-    try {
-      Object.defineProperty(navigator.mediaDevices.__proto__, 'getUserMedia', {
-        get: function() {
-          return undefined; // Or throw an error
-        },
-        configurable: false
-      });
-    } catch (error) {
-      console.error("Error defining prototype getter:", error);
-    }
-  }
-})();
-
-(function() {
-  const pendingMediaResolvers = {};
-  let nextMediaPromiseId = 0;
-
-  function requestMediaPermissions(constraints) {
-    const mediaPromiseId = nextMediaPromiseId++;
-    const promise = new Promise((resolve, reject) => {
-      pendingMediaResolvers[mediaPromiseId] = (granted) => {
-        delete pendingMediaResolvers[mediaPromiseId];
-        resolve(granted);
-      };
-    });
-
-    window.parent.postMessage({
-      type: 'requestMediaPermission',
-      constraints: constraints,
-      promiseId: mediaPromiseId,
-    }, '*');
-
-    return promise;
-  }
-
-  let originalGetUserMedia = realOriginalGetUserMedia;
-
-  function interceptGetUserMedia() {
-    if (navigator.mediaDevices) {
-      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
-        value: function(constraints) {
-          return requestMediaPermissions(constraints).then((granted) => {
-            if (granted) {
-              if (originalGetUserMedia) {
-                return originalGetUserMedia(constraints);
-              } else {
-                throw new Error("Original getUserMedia not available.");
-              }
-            } else {
-              throw new DOMException('Permission denied', 'NotAllowedError');
-            }
-          });
-        },
-        writable: false,
-        configurable: false
-      });
-    }
-  }
-
-  interceptGetUserMedia();
-
-  const observer = new MutationObserver(function(mutationsList, observer) {
-    for (const mutation of mutationsList) {
-      if (mutation.type === 'reconfigured' && mutation.name === 'getUserMedia' && mutation.object === navigator.mediaDevices) {
-        interceptGetUserMedia();
-      } else if (mutation.type === 'attributes' && mutation.attributeName === 'getUserMedia' && mutation.target === navigator.mediaDevices) {
-        interceptGetUserMedia();
-      } else if (mutation.type === 'childList' && mutation.addedNodes) {
-        mutation.addedNodes.forEach(node => {
-          if (node === navigator.mediaDevices) {
-            interceptGetUserMedia();
-          }
-        });
-      }
-    }
-  });
-
-  function interceptSpeechRecognition() {
-    if (!window.SpeechRecognition && !window.webkitSpeechRecognition) {
-      return;
-    }
-
-    const OriginalSpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-    const SpeechRecognitionWrapper = function(...args) {
-      const recognizer = new OriginalSpeechRecognition(...args);
-      const originalStart = recognizer.start.bind(recognizer);
-
-      recognizer.start = function() {
-        requestMediaPermissions({ audio: true }).then(granted => {
-          if (granted) {
-            originalStart();
-          } else {
-            const errorEvent = new SpeechRecognitionErrorEvent('error');
-            errorEvent.error = 'not-allowed'; // This is the standard error for permission denial.
-            recognizer.dispatchEvent(errorEvent);
-          }
-        });
-      };
-
-      return recognizer;
-    };
-
-    SpeechRecognitionWrapper.prototype = OriginalSpeechRecognition.prototype;
-    SpeechRecognitionWrapper.prototype.constructor = SpeechRecognitionWrapper;
-
-    if (window.SpeechRecognition) {
-      window.SpeechRecognition = SpeechRecognitionWrapper;
-    }
-    if (window.webkitSpeechRecognition) {
-      window.webkitSpeechRecognition = SpeechRecognitionWrapper;
-    }
-  }
-
-  interceptSpeechRecognition();
-
-  window.addEventListener('message', function(event) {
-    if (event.data) {
-      if (event.data.type === 'resolveMediaPermission') {
-        const { promiseId, granted } = event.data;
-        if (pendingMediaResolvers[promiseId]) {
-          pendingMediaResolvers[promiseId](granted);
-        }
-      }
-    }
-  });
-
-})();</script><script ws-interception-config="{&quot;parentOrigin&quot;:&quot;https://gemini.google.com&quot;,&quot;proxiedDomains&quot;:[]}" data-bard-client-injected="true">(function(){'use strict';var u=typeof Object.defineProperties=="function"?Object.defineProperty:function(b,d,e){if(b==Array.prototype||b==Object.prototype)return b;b[d]=e.value;return b};function v(b){b=["object"==typeof globalThis&&globalThis,b,"object"==typeof window&&window,"object"==typeof self&&self,"object"==typeof global&&global];for(var d=0;d<b.length;++d){var e=b[d];if(e&&e.Math==Math)return e}throw Error("Cannot find global object");}var w=v(this);
-function y(b,d){if(d)a:{var e=w;b=b.split(".");for(var h=0;h<b.length-1;h++){var k=b[h];if(!(k in e))break a;e=e[k]}b=b[b.length-1];h=e[b];d=d(h);d!=h&&d!=null&&u(e,b,{configurable:!0,writable:!0,value:d})}}function z(b){function d(h){return b.next(h)}function e(h){return b.throw(h)}return new Promise(function(h,k){function m(n){n.done?h(n.value):Promise.resolve(n.value).then(d,e).then(m,k)}m(b.next())})}y("globalThis",function(b){return b||w});/*
-
- Copyright The Closure Library Authors.
- SPDX-License-Identifier: Apache-2.0
-*/
-function A(b,d){function e(){}e.prototype=d.prototype;b.i=d.prototype;b.prototype=new e;b.prototype.constructor=b;b.h=function(h,k,m){for(var n=Array(arguments.length-2),p=2;p<arguments.length;p++)n[p-2]=arguments[p];return d.prototype[k].apply(h,n)}};function B(b,d,e="*"){function h(a){if(typeof a==="string")return F.encode(a).buffer;if(a instanceof ArrayBuffer)return a.slice(0);if(ArrayBuffer.isView(a))return a.buffer.slice(a.byteOffset,a.byteOffset+a.byteLength);throw Error("Invalid data type");}function k(a){a=h(a);var f={type:"send",data:new Uint8Array(a)},g;(g=r)==null||g.postMessage(f,[a])}function m(){if(!r)throw Error("Data port not captured yet.");r.onmessage=a=>{if(a.data.type==="message"){a=new MessageEvent("message",{data:G.decode(a.data.data)});
-let f;(f=c.onmessage)==null||f.call(c,a);c.dispatchEvent(a)}}}function n(){if(!t)throw Error("Control port not captured yet.");t.onmessage=a=>{switch(a.data.type){case "open":l=1;var f=new Event("open"),g;(g=c.onopen)==null||g.call(c,f);c.dispatchEvent(f);q.forEach(H=>{k(H)});q=[];break;case "close":g=a.data;l=3;g=new CloseEvent("close",{code:g.code,reason:g.reason,wasClean:g.wasClean});(f=c.onclose)==null||f.call(c,g);c.dispatchEvent(g);break;case "error":l=3;f=new Event("error");let x;(x=c.onerror)==
-null||x.call(c,f);c.dispatchEvent(f)}}}function p(a){return z(function*(){var f=new MessageChannel;t=f.port1;var g=new MessageChannel;r=g.port1;n();m();window.parent.postMessage({type:"websocket_open",portOrdering:["control","data"],url:b,protocols:a||[],connectionId:I},e,[f.port2,g.port2])}())}var c=Reflect.construct(EventTarget,[],new.target);c.CONNECTING=0;c.OPEN=1;c.CLOSING=2;c.CLOSED=3;c.url=b;c.binaryType="arraybuffer";c.protocol="";c.extensions="";var l=0,t=null,r=null,q=[],F=new TextEncoder,
-G=new TextDecoder;c.onopen=null;c.onmessage=null;c.onclose=null;c.onerror=null;Object.defineProperty(c,"readyState",{get:()=>l,enumerable:!0,configurable:!0});Object.defineProperty(c,"bufferedAmount",{get:()=>{var a=0;q.forEach(f=>{a+=typeof f==="string"?f.length:f.byteLength});return a},enumerable:!0,configurable:!0});var I=function(){var a;return((a=globalThis.crypto)==null?0:a.randomUUID)?globalThis.crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,f=>{var g=Math.random()*
-16|0;return(f==="x"?g:g&3|8).toString(16)})}();c.send=a=>{if(l===1)a instanceof Blob?a.arrayBuffer().then(f=>{k(f)}):k(a);else if(l===0)if(typeof a==="string")q.push(a);else if(a instanceof ArrayBuffer||ArrayBuffer.isView(a))q.push(h(a));else throw Error("Sending Blob is not supported before the connection is open.");else console.debug("WebSocket send called in CLOSING or CLOSED state; ignored.")};c.close=(a=1E3,f="")=>{if(l!==2&&l!==3){l=2;a={type:"close",code:a,reason:f,wasClean:a===1E3};var g;
-(g=t)==null||g.postMessage(a)}};Promise.resolve().then(()=>p(d));return c}A(B,EventTarget);var C=document.currentScript,D=C==null?void 0:C.getAttribute("ws-interception-config");if(!D)throw Error("WebSocket Interceptor: Missing ws-interception-config attribute in the script tag.");var E=JSON.parse(D);if(!E.parentOrigin||typeof E.parentOrigin!=="string")throw Error("WebSocket Interceptor: Invalid parentOrigin in ws-interception-config");
-(function(b){var d=Object.getOwnPropertyDescriptor(window,"WebSocket");if(!d||d.writable||d.configurable)d=Object.assign(function(e,h){try{let k=(new URL(e)).hostname;if(b.proxiedDomains.some(m=>k===m||k.endsWith(`.${m}`)))return new B(e,h,b.parentOrigin)}catch(k){throw window.parent.postMessage({type:"websocket_blocked",url:e,reason:"blocked_invalid_url"},b.parentOrigin),new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");}window.parent.postMessage({type:"websocket_blocked",
-url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");},{CONNECTING:0,OPEN:1,CLOSING:2,CLOSED:3}),Object.defineProperty(window,"WebSocket",{value:d,writable:!1,configurable:!1})})({proxiedDomains:E.proxiedDomains||[],parentOrigin:E.parentOrigin});}).call(this);
-</script><script data-bard-client-injected="true">((function(modelInformation) {
-  const originalFetch = window.fetch;
-  // TODO: b/421908508 - Move these out of the script and match all generative AI model calls.
-  let googleLlmBaseApiUrls = [
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':streamGenerateContent',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':generateContent',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predict',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predictLongRunning',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageEditModelName + ':generateContent',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageTransformModelName + ':generateContent',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predict',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predictLongRunning',
-    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.ttsModelName + ':generateContent',
-  ];
-  modelInformation.deprecatedTextModelNames.forEach((modelName) => {
-    googleLlmBaseApiUrls.push(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
-    );
-  });
-  modelInformation.deprecatedImageModelNames.forEach((modelName) => {
-    googleLlmBaseApiUrls.push(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predict',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predictLongRunning',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
-    );
-  });
-  modelInformation.deprecatedGenerateImageModelNames.forEach((modelName) => {
-    googleLlmBaseApiUrls.push(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
-    );
-  });
-  modelInformation.deprecatedImageTransformModelNames.forEach((modelName) => {
-    googleLlmBaseApiUrls.push(
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
-      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
-    );
-  });
-
-  const pendingFetchResolvers = {};
-  let nextPromiseId = 0;
-
-  function handleStringInput(input, optionsArgument) {
-    const actualUrl = input;
-    const fetchCallArgs = [actualUrl, optionsArgument];
-    const effectiveOptions = optionsArgument || {};
-    const bodyForApiKeyCheck = effectiveOptions.body;
-    const bodyForPostMessage = effectiveOptions.body;
-    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
-  }
-
-  function handleRequestInput(input, optionsArgument) {
-    const actualUrl = input.url;
-    const fetchCallArgs = [input, optionsArgument];
-    const effectiveOptions = { method: input.method, headers: new Headers(input.headers) };
-    let bodyForApiKeyCheck;
-    let bodyForPostMessage;
-
-    if (optionsArgument) {
-      if (optionsArgument.method) effectiveOptions.method = optionsArgument.method;
-      if (optionsArgument.headers) effectiveOptions.headers = new Headers(optionsArgument.headers);
-      if ('body' in optionsArgument) {
-        bodyForApiKeyCheck = optionsArgument.body;
-        bodyForPostMessage = optionsArgument.body;
-      } else {
-        bodyForApiKeyCheck = undefined;
-        bodyForPostMessage = input.body;
-      }
-    } else {
-      bodyForApiKeyCheck = undefined;
-      bodyForPostMessage = input.body;
-    }
-    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
-  }
-
-  window.fetch = function(input, optionsArgument) {
-    let actualUrl;
-    let fetchCallArgs;
-    let effectiveOptions = {};
-    let bodyForApiKeyCheck;
-    let bodyForPostMessage;
-
-    if (typeof input === 'string') {
-      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleStringInput(input, optionsArgument));
-    } else if (input instanceof Request) {
-      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleRequestInput(input, optionsArgument));
-    } else {
-      return originalFetch.apply(window, [input, optionsArgument]);
-    }
-
-    effectiveOptions.method = effectiveOptions.method || 'GET';
-    if (!effectiveOptions.headers) {
-      effectiveOptions.headers = new Headers();
-    }
-
-
-    if (typeof actualUrl === 'string' && googleLlmBaseApiUrls.some((url) => actualUrl.startsWith(url))) {
-      let apiKeyIsNull = true;
-
-      const regex = new RegExp("models/([^:]+)");
-      const modelNameMatch = actualUrl.match(regex);
-      const modelName = modelNameMatch ? modelNameMatch[1] : 'unspecified';
-
-
-      try {
-        const urlObject = new URL(actualUrl);  // Use URL object for robust parsing
-        const apiKeyParam = urlObject.searchParams.get('key');
-        if (apiKeyParam) {
-          apiKeyIsNull = false;
-        }
-      } catch (e) {
-        // Continue checks even if URL parsing fails
-      }
-
-      if (apiKeyIsNull && effectiveOptions.headers) {
-        const h = new Headers(effectiveOptions.headers);
-        const apiKeyHeaderValue = h.get('X-API-Key') || h.get('x-api-key');
-        if (apiKeyHeaderValue) {
-          apiKeyIsNull = false;
-          return originalFetch.apply(window, fetchCallArgs);
-        }
-      }
-
-      if (apiKeyIsNull && effectiveOptions.method && ['POST', 'PUT', 'PATCH'].includes(effectiveOptions.method.toUpperCase()) && typeof bodyForApiKeyCheck === 'string') {
-        try {
-          const bodyData = JSON.parse(bodyForApiKeyCheck);
-          if (bodyData && bodyData.apiKey) {
-            apiKeyIsNull = false;
-            return originalFetch.apply(window, fetchCallArgs);
-          }
-        } catch (e) {
-          // Ignore JSON parsing errors
-        }
-      }
-
-      if(apiKeyIsNull) {
-        const promiseId = nextPromiseId++;
-        const promise = new Promise((resolve) => {
-          pendingFetchResolvers[promiseId] = (resolvedResponse) => {
-            delete pendingFetchResolvers[promiseId];
-            resolve(resolvedResponse);
-          };
-        });
-
-        let serializedBodyForPostMessage;
-        if (typeof bodyForPostMessage === 'string' || bodyForPostMessage == null) {
-            serializedBodyForPostMessage = bodyForPostMessage;
-        } else if (bodyForPostMessage instanceof ReadableStream) {
-            serializedBodyForPostMessage = null;
-        } else {
-            try {
-                serializedBodyForPostMessage = JSON.stringify(bodyForPostMessage);
-            } catch (e) {
-                serializedBodyForPostMessage = null;
-            }
-        }
-
-        const messageOptions = {
-            method: effectiveOptions.method,
-            headers: Object.fromEntries(new Headers(effectiveOptions.headers).entries()),
-            body: serializedBodyForPostMessage
-        };
-
-        window.parent.postMessage({
-          type: 'requestFetch',
-          url: actualUrl,
-          modelName: modelName,
-          options: messageOptions,
-          promiseId: promiseId,
-        }, '*');
-
-        return promise;
-      }
-      return originalFetch.apply(window, fetchCallArgs);
-    }
-    return originalFetch.apply(window, fetchCallArgs);
-  };
-
-  window.addEventListener('message', function(event) {
-    if (event.data && event.data.type === 'resolveFetch') {
-      const { promiseId, response } = event.data;
-      if (pendingFetchResolvers[promiseId]) {
-        try {
-          const reconstructedResponse = new Response(response.body, {
-            status: response.status,
-            statusText: response.statusText,
-            headers: new Headers(response.headers),
-          });
-          pendingFetchResolvers[promiseId](reconstructedResponse);
-        } catch (error) {
-          pendingFetchResolvers[promiseId](new Response(null, { status: 500, statusText: "Interceptor Response Reconstruction Error" }));
-        }
-      }
-    }
-  });
-
-}))({"textModelName":"gemini-3-flash-preview","imageModelName":"imagen-4.0-generate-001","imageEditModelName":"gemini-3.1-flash-image","imageTransformModelName":"gemini-3-pro-image","videoModelName":"veo-2.0-generate-001","ttsModelName":"gemini-2.5-flash-preview-tts","deprecatedTextModelNames":["gemini-2.0-flash","gemini-2.5-flash","gemini-2.5-flash-preview-04-17","gemini-2.5-flash-preview-05-20","gemini-2.5-flash-preview-09-2025"],"deprecatedImageModelNames":["imagen-3.0-generate-001","imagen-3.0-generate-002"],"deprecatedGenerateImageModelNames":["gemini-2.5-flash-image-preview","gemini-2.5-flash-image","gemini-3.1-flash-image-preview"],"deprecatedImageTransformModelNames":["gemini-3-pro-image-preview-11-2025"]})</script><script data-bard-client-injected="true">(function() {
-  const OVERLAY_SELECTOR =
-    'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"]';
-
-  function isVisibleOverlay(element) {
-    if (element.closest('[hidden], [aria-hidden="true"], [inert]')) {
-      return false;
-    }
-    if (window.getComputedStyle(element).visibility === 'hidden') {
-      return false;
-    }
-    for (let cur = element; cur; cur = cur.parentElement) {
-      if (window.getComputedStyle(cur).display === 'none') {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  function hasOpenOverlay() {
-    const candidates = document.querySelectorAll(OVERLAY_SELECTOR);
-    for (let i = 0; i < candidates.length; i++) {
-      if (isVisibleOverlay(candidates[i])) {
-        return true;
-      }
-    }
-    try {
-      if (document.querySelector('[popover]:popover-open')) {
-        return true;
-      }
-    } catch (e) {
-      // Ignore engines that do not support :popover-open.
-    }
-    return false;
-  }
-
-  function isNonEmptySearchInput(target) {
-    return (
-      Boolean(target) &&
-      target.tagName === 'INPUT' &&
-      typeof target.type === 'string' &&
-      target.type.toLowerCase() === 'search' &&
-      typeof target.value === 'string' &&
-      target.value.length > 0
-    );
-  }
-
-  function shouldIgnoreEscape(event) {
-    return (
-      event.key !== 'Escape' ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.isComposing ||
-      event.repeat ||
-      event.keyCode === 229 ||
-      isNonEmptySearchInput(event.target)
-    );
-  }
-
-  let shouldIgnoreCaptureState = false;
-
-  window.addEventListener(
-    'keydown',
-    function(event) {
-      if (event.key === 'Escape') {
-        shouldIgnoreCaptureState =
-          hasOpenOverlay() || isNonEmptySearchInput(event.target);
-      }
-    },
-    {capture: true},
-  );
-
-  window.addEventListener('keydown', function(event) {
-    if (
-      shouldIgnoreEscape(event) ||
-      event.defaultPrevented ||
-      shouldIgnoreCaptureState
-    ) {
-      return;
-    }
-    const wasBlockedOnCapture = shouldIgnoreCaptureState;
-    queueMicrotask(function() {
-      if (event.defaultPrevented || wasBlockedOnCapture) {
-        return;
-      }
-      if (window.parent && window.parent !== window) {
-        window.parent.postMessage({'type': 'escapeKey'}, '*');
-      }
-    });
-  });
-})();</script><script data-bard-client-injected="true">(function() {
-  function normalizeSlug(str) {
-    try {
-      return str
-        .trim()
-        .toLowerCase()
-        .replace(/[^p{L}p{N}s_-]/gu, '')
-        .replace(/s+/g, '-');
-    } catch (e) {
-      return str
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9s_-]/g, '')
-        .replace(/s+/g, '-');
-    }
-  }
-
-  function findTargetElement(hash) {
-    if (!hash || hash === '#') {
-      return null;
-    }
-    const rawId = hash.startsWith('#') ? hash.slice(1) : hash;
-    let decodedId = rawId;
-    try {
-      decodedId = decodeURIComponent(rawId);
-    } catch (e) {
-      // Ignore URI malformed errors.
-    }
-
-    // 1. Direct ID match (raw and decoded).
-    let target = document.getElementById(rawId) || document.getElementById(decodedId);
-    if (target) {
-      return target;
-    }
-
-    // 2. Name attribute match (<a name="...">).
-    try {
-      if (typeof CSS !== 'undefined' && CSS.escape) {
-        target =
-          document.querySelector('[name="' + CSS.escape(rawId) + '"]') ||
-          document.querySelector('[name="' + CSS.escape(decodedId) + '"]');
-      } else {
-        const namedElements = document.getElementsByName(rawId);
-        if (namedElements && namedElements.length > 0) {
-          return namedElements[0];
-        }
-      }
-    } catch (e) {
-      // Ignore querySelector syntax errors.
-    }
-    if (target) {
-      return target;
-    }
-
-    // 3. Match heading text by slug (for Markdown TOCs where headings lack explicit IDs).
-    const targetSlug = normalizeSlug(decodedId);
-    if (targetSlug) {
-      for (const heading of document.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
-        if (normalizeSlug(heading.textContent || '') === targetSlug) {
-          return heading;
-        }
-      }
-    }
-
-    return null;
-  }
-
-  document.addEventListener('click', function(event) {
-    const target = event.target;
-    const anchor = target && typeof target.closest === 'function' ? target.closest('a') : null;
-    if (!anchor) {
-      return;
-    }
-
-    const href = anchor.getAttribute('href');
-    if (
-      !href ||
-      href.trim().toLowerCase().startsWith('javascript:') ||
-      anchor.hasAttribute('download')
-    ) {
-      return;
-    }
-
-    // Check if the link is an in-page hash / anchor link.
-    if (href.startsWith('#')) {
-      event.preventDefault();
-      const targetElement = findTargetElement(href);
-      if (targetElement) {
-        targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
-      }
-      return;
-    }
-
-    // Check if the URL has the same origin/pathname but with a hash.
-    try {
-      const url = new URL(anchor.href, window.location.href);
-      if (
-        url.hash &&
-        url.origin === window.location.origin &&
-        url.pathname === window.location.pathname
-      ) {
-        event.preventDefault();
-        const targetElement = findTargetElement(url.hash);
-        if (targetElement) {
-          targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
-        }
-        return;
-      }
-    } catch (e) {
-      // Fall through if URL parsing fails.
-    }
-
-    // For all external or full navigation links, prevent iframe-level navigation
-    // (which breaks in AGSA WebView or sandboxed iframes) and ensure they open
-    // safely in a new tab/window.
-    if (anchor.target !== '_blank') {
-      event.preventDefault();
-      window.open(anchor.href, '_blank', 'noopener,noreferrer');
-    }
-  }, {capture: true});
-})();</script><script data-bard-client-injected="true">(function(){'use strict';function a(){window.parent.postMessage({type:"interaction"},"*")}window.addEventListener("click",a,{capture:!0,passive:!0});window.addEventListener("touchstart",a,{capture:!0,passive:!0});window.addEventListener("keydown",a,{capture:!0,passive:!0});}).call(this);
-</script><script data-bard-client-injected="true">(function() {
-  const originalConsoleLog = console.log;
-  const originalConsoleError = console.error;
-
-    /**
-   * Normalizes an error event or a promise rejection reason into a structured error object.
-   * @param {*} errorEventOrReason The error object or reason.
-   * @return {object} Structured error data { message, name, stack }.
-   */
-  function getErrorObject(errorEventOrReason) {
-    if (errorEventOrReason instanceof Error) {
-      return {
-        message: errorEventOrReason.message,
-        name: errorEventOrReason.name,
-        stack: errorEventOrReason.stack,
-      };
-    }
-    // Fallback for non-Error objects.
-    try {
-      return {
-        message: JSON.stringify(errorEventOrReason),
-        name: 'UnknownErrorType',
-        stack: null,
-      };
-    } catch (e) {
-      return {
-        message: String(errorEventOrReason),
-        name: 'UnknownErrorTypeNonStringifiable',
-        stack: null,
-      };
-    }
-  }
-
-  /**
-   * Converts an array of arguments (from log/error) into a single string.
-   * Handles Error objects specially to include their message and stack.
-   * @param {Array<*>} args - Arguments passed to console methods.
-   * @return {string} A string representation of the arguments.
-   */
-  function stringifyArgs(args) {
-    return args
-      .map((arg) => {
-        if (arg instanceof Error) {
-          const {message, stack} = arg;
-          return `Error: ${message}${stack ? ('\nStack: ' + stack) : ''}`;
-        }
-        if (typeof arg === 'object' && arg !== null) {
-          try {
-            return JSON.stringify(arg);
-          } catch (error) {
-            return '[Circular Object]';
-          }
-        } else {
-          return String(arg);
-        }
-      })
-      .join(' ');
-  }
-
-  console.log = function(...args) {
-    const logString = stringifyArgs(args);
-    window.parent.postMessage({ type: 'log', message: logString }, '*');
-    originalConsoleLog.apply(console, args);
-  };
-
-  console.error = function(...args) {
-    let errorData;
-    if (args.length > 0 && args[0] instanceof Error) {
-      const err = args[0];
-      // If the first arg is an Error, capture its details.
-      errorData = {
-        type: 'error',
-        source: 'CONSOLE_ERROR',
-        ...getErrorObject(err),
-        rawArgsString: stringifyArgs(args.slice(1)),
-        timestamp: new Date().toISOString(),
-      };
-    } else {
-      // If not an Error object, treat all args as a general error message.
-      errorData = {
-        type: 'error',
-        source: 'CONSOLE_ERROR',
-        message: stringifyArgs(args),
-        name: 'ConsoleLoggedError',
-        stack: null,
-        timestamp: new Date().toISOString(),
-      };
-    }
-    window.parent.postMessage(errorData, '*');
-    originalConsoleError.apply(console, args);
-  };
-
-  // Listen for global unhandled synchronous errors.
-  window.addEventListener('error', function(event) {
-    const errorDetails = event.error ? getErrorObject(event.error) : {
-      message: event.message,
-      name: 'GlobalError',
-      stack: null,
-      filename: event.filename,
-      lineno: event.lineno,
-      colno: event.colno,
-    };
-
-    window.parent.postMessage({
-      type: 'error',
-      source: 'global',
-      ...errorDetails,
-      message: errorDetails.message || event.message,
-      timestamp: new Date().toISOString(),
-    }, '*');
-  });
-
-  // Listen for unhandled promise rejections (asynchronous errors).
-  window.addEventListener('unhandledrejection', function(event) {
-    const errorDetails = getErrorObject(event.reason);
-
-    window.parent.postMessage({
-      type: 'error',
-      source: 'unhandledrejection',
-      ...errorDetails,
-      message: errorDetails.message || 'Unhandled Promise Rejection',
-      timestamp: new Date().toISOString(),
-    }, '*');
-  });
-
-})();</script>
+<html lang="ru"><head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Личный и семейный бюджет: доходы, счета, история по месяцам и совместный доступ.">
   <meta name="theme-color" content="#4f46e5">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -826,7 +12,6 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
   <link id="faviconLink" rel="icon" href="data:image/svg+xml,&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 100 100&quot;&gt;&lt;rect width=&quot;100&quot; height=&quot;100&quot; rx=&quot;22&quot; fill=&quot;%234f46e5&quot;/&gt;&lt;text y=&quot;.9em&quot; x=&quot;50%&quot; text-anchor=&quot;middle&quot; font-size=&quot;70&quot;&gt;💑&lt;/text&gt;&lt;/svg&gt;">
   <link id="appleTouchIcon" rel="apple-touch-icon" href="data:image/svg+xml,&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 100 100&quot;&gt;&lt;rect width=&quot;100&quot; height=&quot;100&quot; rx=&quot;22&quot; fill=&quot;%234f46e5&quot;/&gt;&lt;text y=&quot;.9em&quot; x=&quot;50%&quot; text-anchor=&quot;middle&quot; font-size=&quot;70&quot;&gt;💑&lt;/text&gt;&lt;/svg&gt;">
   <link id="pwaManifestLink" rel="manifest" href="./manifest.json">
-  <script src="https://cdn.tailwindcss.com"></script>
   <style>
     /* Основные стили Material You для Android PWA */
     :root {
@@ -941,6 +126,12 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     #openNewMonthSheetBtn svg {
       width: 16px;
       height: 16px;
+    }
+
+    :focus-visible { outline: 3px solid #818cf8; outline-offset: 3px; }
+    button:disabled { cursor: not-allowed; opacity: .48; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
     }
   </style>
 <style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.-top-0\.5{top:-0.125rem}.bottom-0{bottom:0px}.left-0{left:0px}.left-1\/2{left:50%}.right-0{right:0px}.right-1\.5{right:0.375rem}.right-3\.5{right:0.875rem}.right-4{right:1rem}.top-0{top:0px}.top-1{top:0.25rem}.top-4{top:1rem}.z-30{z-index:30}.z-40{z-index:40}.z-\[90\]{z-index:90}.mx-auto{margin-left:auto;margin-right:auto}.mb-1{margin-bottom:0.25rem}.mb-1\.5{margin-bottom:0.375rem}.mb-2{margin-bottom:0.5rem}.mb-3{margin-bottom:0.75rem}.mb-4{margin-bottom:1rem}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.mt-2{margin-top:0.5rem}.mt-3{margin-top:0.75rem}.mt-6{margin-top:1.5rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-1\.5{height:0.375rem}.h-11{height:2.75rem}.h-2{height:0.5rem}.h-2\.5{height:0.625rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-8{height:2rem}.h-\[18px\]{height:18px}.h-full{height:100%}.h-7{height:1.75rem}.min-h-screen{min-height:100vh}.w-10{width:2.5rem}.w-11{width:2.75rem}.w-16{width:4rem}.w-2{width:0.5rem}.w-4{width:1rem}.w-5{width:1.25rem}.w-8{width:2rem}.w-\[92\%\]{width:92%}.w-full{width:100%}.w-7{width:1.75rem}.min-w-0{min-width:0px}.min-w-\[18px\]{min-width:18px}.max-w-\[120px\]{max-width:120px}.max-w-md{max-width:28rem}.max-w-xl{max-width:36rem}.flex-1{flex:1 1 0%}.flex-\[2\]{flex:2}.shrink-0{flex-shrink:0}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-1{gap:0.25rem}.space-y-1 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.25rem * var(--tw-space-y-reverse))}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-3\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.875rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.875rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.break-words{overflow-wrap:break-word}.rounded{border-radius:0.25rem}.rounded-2xl{border-radius:1rem}.rounded-3xl{border-radius:1.5rem}.rounded-\[28px\]{border-radius:28px}.rounded-\[30px\]{border-radius:30px}.rounded-full{border-radius:9999px}.rounded-xl{border-radius:0.75rem}.rounded-md{border-radius:0.375rem}.border{border-width:1px}.border-2{border-width:2px}.border-t{border-top-width:1px}.border-amber-300{--tw-border-opacity:1;border-color:rgb(252 211 77 / var(--tw-border-opacity, 1))}.border-emerald-200{--tw-border-opacity:1;border-color:rgb(167 243 208 / var(--tw-border-opacity, 1))}.border-emerald-200\/80{border-color:rgb(167 243 208 / 0.8)}.border-emerald-300{--tw-border-opacity:1;border-color:rgb(110 231 183 / var(--tw-border-opacity, 1))}.border-indigo-100{--tw-border-opacity:1;border-color:rgb(224 231 255 / var(--tw-border-opacity, 1))}.border-indigo-600{--tw-border-opacity:1;border-color:rgb(79 70 229 / var(--tw-border-opacity, 1))}.border-slate-100{--tw-border-opacity:1;border-color:rgb(241 245 249 / var(--tw-border-opacity, 1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(226 232 240 / var(--tw-border-opacity, 1))}.border-slate-200\/70{border-color:rgb(226 232 240 / 0.7)}.border-slate-200\/80{border-color:rgb(226 232 240 / 0.8)}.border-white\/15{border-color:rgb(255 255 255 / 0.15)}.border-indigo-300{--tw-border-opacity:1;border-color:rgb(165 180 252 / var(--tw-border-opacity, 1))}.border-slate-300{--tw-border-opacity:1;border-color:rgb(203 213 225 / var(--tw-border-opacity, 1))}.bg-\[\#10b981\]{--tw-bg-opacity:1;background-color:rgb(16 185 129 / var(--tw-bg-opacity, 1))}.bg-\[\#e3e5ff\]{--tw-bg-opacity:1;background-color:rgb(227 229 255 / var(--tw-bg-opacity, 1))}.bg-\[\#e8ebfa\]{--tw-bg-opacity:1;background-color:rgb(232 235 250 / var(--tw-bg-opacity, 1))}.bg-\[\#f1f3f9\]{--tw-bg-opacity:1;background-color:rgb(241 243 249 / var(--tw-bg-opacity, 1))}.bg-\[\#f6f7fc\]\/95{background-color:rgb(246 247 252 / 0.95)}.bg-\[\#f8f9fd\]{--tw-bg-opacity:1;background-color:rgb(248 249 253 / var(--tw-bg-opacity, 1))}.bg-amber-50{--tw-bg-opacity:1;background-color:rgb(255 251 235 / var(--tw-bg-opacity, 1))}.bg-amber-50\/70{background-color:rgb(255 251 235 / 0.7)}.bg-amber-500{--tw-bg-opacity:1;background-color:rgb(245 158 11 / var(--tw-bg-opacity, 1))}.bg-amber-600{--tw-bg-opacity:1;background-color:rgb(217 119 6 / var(--tw-bg-opacity, 1))}.bg-emerald-100{--tw-bg-opacity:1;background-color:rgb(209 250 229 / var(--tw-bg-opacity, 1))}.bg-emerald-50{--tw-bg-opacity:1;background-color:rgb(236 253 245 / var(--tw-bg-opacity, 1))}.bg-emerald-50\/70{background-color:rgb(236 253 245 / 0.7)}.bg-emerald-500{--tw-bg-opacity:1;background-color:rgb(16 185 129 / var(--tw-bg-opacity, 1))}.bg-emerald-600{--tw-bg-opacity:1;background-color:rgb(5 150 105 / var(--tw-bg-opacity, 1))}.bg-indigo-100\/80{background-color:rgb(224 231 255 / 0.8)}.bg-indigo-50{--tw-bg-opacity:1;background-color:rgb(238 242 255 / var(--tw-bg-opacity, 1))}.bg-indigo-50\/80{background-color:rgb(238 242 255 / 0.8)}.bg-indigo-600{--tw-bg-opacity:1;background-color:rgb(79 70 229 / var(--tw-bg-opacity, 1))}.bg-slate-100{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}.bg-slate-200{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(248 250 252 / var(--tw-bg-opacity, 1))}.bg-slate-50\/90{background-color:rgb(248 250 252 / 0.9)}.bg-transparent{background-color:transparent}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-white\/15{background-color:rgb(255 255 255 / 0.15)}.bg-white\/95{background-color:rgb(255 255 255 / 0.95)}.bg-indigo-50\/70{background-color:rgb(238 242 255 / 0.7)}.bg-slate-400{--tw-bg-opacity:1;background-color:rgb(148 163 184 / var(--tw-bg-opacity, 1))}.bg-emerald-700{--tw-bg-opacity:1;background-color:rgb(4 120 87 / var(--tw-bg-opacity, 1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(15 23 42 / var(--tw-bg-opacity, 1))}.bg-gradient-to-br{background-image:linear-gradient(to bottom right, var(--tw-gradient-stops))}.from-\[\#5438dc\]{--tw-gradient-from:#5438dc var(--tw-gradient-from-position);--tw-gradient-to:rgb(84 56 220 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.via-\[\#4b2fd6\]{--tw-gradient-to:rgb(75 47 214 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #4b2fd6 var(--tw-gradient-via-position), var(--tw-gradient-to)}.to-\[\#6828d9\]{--tw-gradient-to:#6828d9 var(--tw-gradient-to-position)}.p-1{padding:0.25rem}.p-3{padding:0.75rem}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}.pb-1{padding-bottom:0.25rem}.pb-2\.5{padding-bottom:0.625rem}.pt-1\.5{padding-top:0.375rem}.pt-2{padding-top:0.5rem}.pt-3{padding-top:0.75rem}.pt-4{padding-top:1rem}.text-left{text-align:left}.text-center{text-align:center}.font-mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}.text-2xl{font-size:1.5rem;line-height:2rem}.text-4xl{font-size:2.25rem;line-height:2.5rem}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-bold{font-weight:700}.font-extrabold{font-weight:800}.font-medium{font-weight:500}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.leading-none{line-height:1}.leading-relaxed{line-height:1.625}.tracking-tight{letter-spacing:-0.025em}.tracking-wider{letter-spacing:0.05em}.text-amber-700{--tw-text-opacity:1;color:rgb(180 83 9 / var(--tw-text-opacity, 1))}.text-amber-800{--tw-text-opacity:1;color:rgb(146 64 14 / var(--tw-text-opacity, 1))}.text-amber-900{--tw-text-opacity:1;color:rgb(120 53 15 / var(--tw-text-opacity, 1))}.text-amber-950{--tw-text-opacity:1;color:rgb(69 26 3 / var(--tw-text-opacity, 1))}.text-emerald-700{--tw-text-opacity:1;color:rgb(4 120 87 / var(--tw-text-opacity, 1))}.text-emerald-800{--tw-text-opacity:1;color:rgb(6 95 70 / var(--tw-text-opacity, 1))}.text-emerald-900{--tw-text-opacity:1;color:rgb(6 78 59 / var(--tw-text-opacity, 1))}.text-indigo-100\/95{color:rgb(224 231 255 / 0.95)}.text-indigo-200\/80{color:rgb(199 210 254 / 0.8)}.text-indigo-600{--tw-text-opacity:1;color:rgb(79 70 229 / var(--tw-text-opacity, 1))}.text-indigo-700{--tw-text-opacity:1;color:rgb(67 56 202 / var(--tw-text-opacity, 1))}.text-indigo-800{--tw-text-opacity:1;color:rgb(55 48 163 / var(--tw-text-opacity, 1))}.text-indigo-900{--tw-text-opacity:1;color:rgb(49 46 129 / var(--tw-text-opacity, 1))}.text-indigo-950{--tw-text-opacity:1;color:rgb(30 27 75 / var(--tw-text-opacity, 1))}.text-rose-600{--tw-text-opacity:1;color:rgb(225 29 72 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139 / var(--tw-text-opacity, 1))}.text-slate-600{--tw-text-opacity:1;color:rgb(71 85 105 / var(--tw-text-opacity, 1))}.text-slate-700{--tw-text-opacity:1;color:rgb(51 65 85 / var(--tw-text-opacity, 1))}.text-slate-800{--tw-text-opacity:1;color:rgb(30 41 59 / var(--tw-text-opacity, 1))}.text-slate-900{--tw-text-opacity:1;color:rgb(15 23 42 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-white\/95{color:rgb(255 255 255 / 0.95)}.text-transparent{color:transparent}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.accent-emerald-600{accent-color:#059669}.accent-indigo-600{accent-color:#4f46e5}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-md{--tw-shadow:0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color), 0 2px 4px -2px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-indigo-900\/15{--tw-shadow-color:rgb(49 46 129 / 0.15);--tw-shadow:var(--tw-shadow-colored)}.shadow-indigo-950\/15{--tw-shadow-color:rgb(30 27 75 / 0.15);--tw-shadow:var(--tw-shadow-colored)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-300{transition-duration:300ms}.focus-within\:border-indigo-400:focus-within{--tw-border-opacity:1;border-color:rgb(129 140 248 / var(--tw-border-opacity, 1))}.hover\:bg-\[\#d5d8ff\]:hover{--tw-bg-opacity:1;background-color:rgb(213 216 255 / var(--tw-bg-opacity, 1))}.hover\:bg-\[\#dce1f7\]:hover{--tw-bg-opacity:1;background-color:rgb(220 225 247 / var(--tw-bg-opacity, 1))}.hover\:bg-amber-100:hover{--tw-bg-opacity:1;background-color:rgb(254 243 199 / var(--tw-bg-opacity, 1))}.hover\:bg-amber-700:hover{--tw-bg-opacity:1;background-color:rgb(180 83 9 / var(--tw-bg-opacity, 1))}.hover\:bg-emerald-100:hover{--tw-bg-opacity:1;background-color:rgb(209 250 229 / var(--tw-bg-opacity, 1))}.hover\:bg-emerald-700:hover{--tw-bg-opacity:1;background-color:rgb(4 120 87 / var(--tw-bg-opacity, 1))}.hover\:bg-indigo-100:hover{--tw-bg-opacity:1;background-color:rgb(224 231 255 / var(--tw-bg-opacity, 1))}.hover\:bg-indigo-200\/70:hover{background-color:rgb(199 210 254 / 0.7)}.hover\:bg-indigo-700:hover{--tw-bg-opacity:1;background-color:rgb(67 56 202 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-200:hover{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.hover\:bg-indigo-50:hover{--tw-bg-opacity:1;background-color:rgb(238 242 255 / var(--tw-bg-opacity, 1))}.hover\:bg-rose-50:hover{--tw-bg-opacity:1;background-color:rgb(255 241 242 / var(--tw-bg-opacity, 1))}.hover\:text-indigo-600:hover{--tw-text-opacity:1;color:rgb(79 70 229 / var(--tw-text-opacity, 1))}.hover\:text-indigo-700:hover{--tw-text-opacity:1;color:rgb(67 56 202 / var(--tw-text-opacity, 1))}.hover\:text-rose-600:hover{--tw-text-opacity:1;color:rgb(225 29 72 / var(--tw-text-opacity, 1))}.hover\:underline:hover{-webkit-text-decoration-line:underline;text-decoration-line:underline}.focus\:border-emerald-500:focus{--tw-border-opacity:1;border-color:rgb(16 185 129 / var(--tw-border-opacity, 1))}.focus\:border-indigo-500:focus{--tw-border-opacity:1;border-color:rgb(99 102 241 / var(--tw-border-opacity, 1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}@media (min-width: 640px){.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:p-5{padding:1.25rem}.sm\:p-6{padding:1.5rem}.sm\:text-2xl{font-size:1.5rem;line-height:2rem}.sm\:text-\[42px\]{font-size:42px}.sm\:text-base{font-size:1rem;line-height:1.5rem}.sm\:text-xs{font-size:0.75rem;line-height:1rem}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}}</style></head>
@@ -1378,8 +569,27 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       </div>
     </section>
 
-    <!-- ВКЛАДКА 3: ОБЛАКО И PWA -->
-    <section id="tab-cloud" class="space-y-4">
+    <!-- ВКЛАДКА 3: ИСТОРИЯ БЮДЖЕТА -->
+    <section id="tab-history" class="hidden space-y-4">
+      <div class="bg-white rounded-[28px] p-4 sm:p-5 border border-slate-200/70 shadow-sm space-y-2">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-indigo-50 flex items-center justify-center text-xl">🗂️</div>
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">История бюджета</h2>
+            <p class="text-xs text-slate-500">Сохранённые итоги завершённых месяцев</p>
+          </div>
+        </div>
+        <p id="historySummary" class="text-xs text-slate-500 pt-2">Пока нет сохранённых месяцев</p>
+      </div>
+      <div id="historyList" class="space-y-3">
+        <div class="bg-white rounded-3xl p-6 text-center text-xs text-slate-400 border border-slate-200/80">
+          История появится после перехода на следующий месяц
+        </div>
+      </div>
+    </section>
+
+    <!-- ВКЛАДКА 4: ОБЛАКО И PWA -->
+    <section id="tab-cloud" class="hidden space-y-4">
       <!-- Управление бюджетами и общий доступ с другими людьми -->
       <div class="bg-white rounded-[28px] p-4 sm:p-5 border border-slate-200/70 shadow-xs space-y-3">
         <div class="flex items-center justify-between gap-2">
@@ -1456,12 +666,20 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
         <div id="cloudConnectedCard" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-emerald-900">✅ Облако подключено</span>
+            <span id="cloudConnectedTitle" class="text-xs font-extrabold text-emerald-900">☁️ Облачный бюджет</span>
             <button type="button" id="disconnectCloudBtn" class="text-[11px] font-bold text-rose-600 hover:underline">
               Отключить
             </button>
           </div>
           <p id="cloudPairSummary" class="text-xs text-emerald-800"></p>
+          <div id="cloudConflictPanel" class="hidden rounded-2xl border border-amber-300 bg-amber-50 p-3 space-y-2">
+            <p class="text-xs font-extrabold text-amber-950">Обнаружены параллельные изменения</p>
+            <p class="text-[11px] text-amber-900">Локальная копия сохранена. Выбери, какую версию оставить в общем бюджете.</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="resolveLocalConflictBtn" class="py-2 px-2 rounded-xl bg-white border border-amber-300 text-amber-950 text-[11px] font-bold">Оставить мою</button>
+              <button type="button" id="resolveRemoteConflictBtn" class="py-2 px-2 rounded-xl bg-amber-600 text-white text-[11px] font-bold">Взять облачную</button>
+            </div>
+          </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" id="shareInviteLinkBtn" class="ripple-btn flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
               📲 Поделиться бюджетом
@@ -1475,9 +693,9 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         <div class="space-y-3">
           <div>
             <label for="partnerSecretInput" class="block text-xs font-bold text-slate-700 mb-1">
-              Код комнаты / секретное слово бюджета
+              Код приглашения (для ручного подключения)
             </label>
-            <input type="text" id="partnerSecretInput" placeholder="Например: our-family-2026 или personal-mariana" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:outline-none focus:border-indigo-500">
+            <input type="text" id="partnerSecretInput" placeholder="Вставьте код из приглашения" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:outline-none focus:border-indigo-500">
           </div>
 
           <button type="button" id="connectCloudBtn" class="ripple-btn w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm">
@@ -1507,7 +725,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
             <span class="text-base leading-none">🛠️</span>
             <div>
               <div class="text-sm font-extrabold text-slate-900">Для разработчиков</div>
-              <div class="text-[11px] text-slate-500">Файлы для GitHub Pages, конфиг Firebase и правила Firestore</div>
+              <div class="text-[11px] text-slate-500">Экспорт PWA, подключение Firebase и безопасные правила доступа</div>
             </div>
           </div>
           <span id="devPanelChevron" class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Скрыть ▴</span>
@@ -1535,7 +753,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
                 Конфигурация Firebase (`firebaseConfig` или JSON)
               </label>
               <button type="button" id="copyFirestoreRulesBtn" class="ripple-btn shrink-0 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">
-                📋 Правила Rules
+                📋 Безопасные Rules
               </button>
             </div>
             <textarea id="firebaseConfigInput" rows="5" placeholder="Вставьте сюда блок const firebaseConfig = { apiKey: &quot;...&quot;, projectId: &quot;...&quot;, ... };" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-800 focus:outline-none focus:border-indigo-500"></textarea>
@@ -1555,7 +773,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
   <!-- Нижняя навигация в стиле скриншота (с бейджем неоплаченных счетов и точкой облака) -->
   <nav class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/70 safe-bottom-nav">
-    <div class="max-w-xl mx-auto grid grid-cols-3 px-2 pt-1.5">
+    <div class="max-w-xl mx-auto grid grid-cols-4 px-1 pt-1.5">
       <button type="button" data-tab="overview" class="nav-tab-btn flex flex-col items-center py-1 text-center">
         <span class="nav-pill relative w-16 h-8 rounded-full flex items-center justify-center transition text-slate-500">
           <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -1573,6 +791,15 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
           <span id="unpaidNavBadge" class="absolute -top-0.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-extrabold flex items-center justify-center">4</span>
         </span>
         <span class="nav-label text-[11px] font-bold text-slate-500 mt-0.5">Счета</span>
+      </button>
+
+      <button type="button" data-tab="history" class="nav-tab-btn flex flex-col items-center py-1 text-center">
+        <span class="nav-pill relative w-14 h-8 rounded-full flex items-center justify-center transition text-slate-500">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v5h5M4.5 13a8 8 0 1 0 2.1-5.4L3 8m9-1v5l3 2"></path>
+          </svg>
+        </span>
+        <span class="nav-label text-[10px] font-bold mt-0.5 text-slate-500">История</span>
       </button>
 
       <button type="button" data-tab="cloud" class="nav-tab-btn flex flex-col items-center py-1 text-center">
@@ -1737,7 +964,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       </div>
 
       <p class="text-xs text-slate-600 leading-relaxed mb-4">
-        Все галочки «Оплачено» у ваших расходов будут сняты, чтобы вы могли заново отмечать оплаты в новом месяце. Список расходов при этом сохранится.
+        Перед переходом итоги текущего месяца сохранятся в истории. Затем отметки оплаты сбросятся, а список счетов останется. Разовые доходы и основной доход можно очистить отдельно.
       </p>
 
       <div class="space-y-2.5 mb-4">
@@ -1782,19 +1009,16 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
   <!-- Логика приложения, мультибюджеты (личный/общий) и облачная синхронизация Firebase -->
   <script type="module">
-    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-    import {
-      getFirestore,
-      doc,
-      setDoc,
-      onSnapshot,
-      serverTimestamp
-    } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+    // Firebase SDK загружается только при включении облака. Локальный бюджет работает офлайн.
+    let firebaseAppSdk = null;
+    let firebaseAuthSdk = null;
+    let firestoreApi = null;
+    let firestoreDb = null;
 
     const SPACES_STORE_KEY = 'couple_budget_spaces_v2';
     const CLOUD_SETTINGS_KEY = 'couple_budget_cloud_settings_v1';
     const CLIENT_ID_KEY = 'couple_budget_client_id_v1';
-    const CACHE_VERSION = 'budget-pwa-v5';
+    const CACHE_VERSION = 'family-budget-pwa-v6';
 
     const CATEGORIES = [
       { id: 'housing', label: 'Жильё и коммуналку', icon: '🏠' },
@@ -1820,6 +1044,15 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       { id: 'b3', title: 'Продукты на месяц', amount: 0, category: 'food', paid: false },
       { id: 'b4', title: 'Интернет и связь', amount: 0, category: 'subscriptions', paid: false }
     ];
+
+    function createSecureRoomCode() {
+      if (!window.crypto || typeof window.crypto.getRandomValues !== 'function') {
+        throw new Error('Для создания защищённого приглашения нужен современный браузер и HTTPS.');
+      }
+      const bytes = new Uint8Array(32);
+      window.crypto.getRandomValues(bytes);
+      return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    }
 
     function getCurrentMonthKey() {
       const now = new Date();
@@ -1854,7 +1087,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
     const clientId = getClientId();
 
-    function createDefaultSpace(id = 'space_couple', name = 'Наш бюджет', icon = '💑', type = 'shared', roomCode = 'our-family-budget') {
+    function createDefaultSpace(id = 'space_couple', name = 'Наш бюджет', icon = '💑', type = 'shared', roomCode = createSecureRoomCode()) {
       return {
         id,
         name,
@@ -1871,12 +1104,13 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         incomeCombined: 0,
         extraIncomes: [],
         bills: DEFAULT_BILLS.map(b => ({ ...b })),
+        history: [],
         updatedBy: '',
         updatedAt: Date.now()
       };
     }
 
-    function sanitizeSpace(raw, fallbackId = 'space_couple', fallbackName = 'Наш бюджет', fallbackIcon = '💑', fallbackType = 'shared', fallbackRoom = 'our-family-budget') {
+    function sanitizeSpace(raw, fallbackId = 'space_couple', fallbackName = 'Наш бюджет', fallbackIcon = '💑', fallbackType = 'shared', fallbackRoom = createSecureRoomCode()) {
       const base = createDefaultSpace(fallbackId, fallbackName, fallbackIcon, fallbackType, fallbackRoom);
       if (!raw || typeof raw !== 'object') return base;
 
@@ -1922,6 +1156,25 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         incomeCombined: Math.max(0, Number(raw.incomeCombined) || 0),
         extraIncomes: extraList,
         bills: billsList,
+        history: Array.isArray(raw.history)
+          ? raw.history
+              .filter(entry => entry && typeof entry === 'object' && typeof entry.monthKey === 'string' && /^\\d{4}-\\d{2}$/.test(entry.monthKey))
+              .map(entry => ({
+                monthKey: entry.monthKey,
+                savedAt: Number(entry.savedAt) || Date.now(),
+                totalIncome: Math.max(0, Number(entry.totalIncome) || 0),
+                totalBills: Math.max(0, Number(entry.totalBills) || 0),
+                paidBills: Math.max(0, Number(entry.paidBills) || 0),
+                unpaidBills: Math.max(0, Number(entry.unpaidBills) || 0),
+                bills: Array.isArray(entry.bills) ? entry.bills.filter(b => b && typeof b === 'object').map(b => ({
+                  title: String(b.title || 'Расход').slice(0, 100),
+                  amount: Math.max(0, Number(b.amount) || 0),
+                  category: CATEGORIES.some(c => c.id === b.category) ? b.category : 'other',
+                  paid: Boolean(b.paid)
+                })) : []
+              }))
+              .slice(-36)
+          : [],
         updatedBy: String(raw.updatedBy || '').slice(0, 32),
         updatedAt: Number(raw.updatedAt) || Date.now()
       };
@@ -1950,7 +1203,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         }
       } catch (_) {}
 
-      const initial = createDefaultSpace('space_couple', 'Наш бюджет', '💑', 'shared', 'our-family-budget');
+      const initial = createDefaultSpace('space_couple', 'Наш бюджет', '💑', 'shared');
       return { activeSpaceId: initial.id, spaces: [initial] };
     }
 
@@ -2011,6 +1264,11 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     let firestoreDocRef = null;
     let isApplyingRemoteState = false;
     let syncDebounceTimer = null;
+    let cloudConnectionState = 'offline';
+    let cloudConnectSequence = 0;
+    let lastCloudUpdateMs = 0;
+    let pendingLocalSync = false;
+    let syncConflictInfo = null;
 
     function haptic(ms = 12) {
       try {
@@ -2106,8 +1364,9 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
         document.getElementById('tab-overview').classList.toggle('hidden', tabName !== 'overview');
         document.getElementById('tab-bills').classList.toggle('hidden', tabName !== 'bills');
+        document.getElementById('tab-history').classList.toggle('hidden', tabName !== 'history');
         document.getElementById('tab-cloud').classList.toggle('hidden', tabName !== 'cloud');
-        document.getElementById('fabAddExpense').classList.toggle('hidden', tabName === 'cloud');
+        document.getElementById('fabAddExpense').classList.toggle('hidden', tabName === 'cloud' || tabName === 'history');
 
         document.querySelectorAll('.nav-tab-btn').forEach(btn => {
           const isActive = btn.dataset.tab === tabName;
@@ -2146,8 +1405,32 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       }
     }
 
+    function archiveCurrentMonth() {
+      const totalIncome = getTotalIncome();
+      const totalBills = state.bills.reduce((sum, bill) => sum + (Number(bill.amount) || 0), 0);
+      const paidBills = state.bills.filter(bill => bill.paid).reduce((sum, bill) => sum + (Number(bill.amount) || 0), 0);
+      const entry = {
+        monthKey: state.monthKey,
+        savedAt: Date.now(),
+        totalIncome,
+        totalBills,
+        paidBills,
+        unpaidBills: Math.max(0, totalBills - paidBills),
+        bills: state.bills.map(bill => ({ title: bill.title, amount: bill.amount, category: bill.category, paid: Boolean(bill.paid) }))
+      };
+      const previous = Array.isArray(state.history) ? state.history : [];
+      state.history = [...previous.filter(item => item.monthKey !== entry.monthKey), entry]
+        .sort((a, b) => a.monthKey.localeCompare(b.monthKey))
+        .slice(-36);
+    }
+
     function performNewMonthReset({ resetExtra = true, resetBase = false } = {}) {
       const currentKey = getCurrentMonthKey();
+      if (state.monthKey === currentKey) {
+        showToast('Этот месяц ещё не завершён. Архив и сброс доступны после наступления нового месяца.', 'info');
+        return;
+      }
+      archiveCurrentMonth();
       state.monthKey = currentKey;
       state.dismissedMonthBannerKey = currentKey;
       state.bills = state.bills.map(b => ({ ...b, paid: false }));
@@ -2167,6 +1450,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     }
 
     function commitStateChange(actionLabel = 'обновление') {
+      pendingLocalSync = Boolean(firestoreDocRef);
       state.updatedAt = Date.now();
       state.updatedBy = state.partner1Name && state.partner1Name !== 'Мой доход' ? state.partner1Name : clientId;
       saveSpacesStore();
@@ -2242,7 +1526,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
                     <span>${escapeHtml(sp.name)}</span>
                     ${isCurrent ? `<span class="px-1.5 py-0.5 rounded-md bg-indigo-600 text-white text-[10px]">Активен</span>` : ''}
                   </div>
-                  <div class="text-[11px] text-slate-500 truncate">${kindText} • код: ${escapeHtml(sp.roomCode)}</div>
+                  <div class="text-[11px] text-slate-500 truncate">${sp.type === 'personal' ? 'Личный бюджет' : 'Общий доступ • защищённая ссылка-приглашение'}</div>
                 </div>
               </button>
 
@@ -2276,6 +1560,7 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
     function renderAll() {
       document.getElementById('monthTitle').textContent = formatMonthTitle(state.monthKey);
+      document.getElementById('openNewMonthSheetBtn').disabled = state.monthKey === getCurrentMonthKey();
       document.getElementById('spaceHeaderIcon').textContent = state.icon || '💑';
       document.getElementById('spacePillLabel').textContent = state.name || 'Наш бюджет';
 
@@ -2427,36 +1712,104 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
 
       renderSpacesList('spacesListContainer');
       renderSpacesList('cloudSpacesList');
+      renderHistory();
       renderCloudUi();
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('historyList');
+      const summary = document.getElementById('historySummary');
+      if (!list || !summary) return;
+
+      const entries = [...(state.history || [])].sort((a, b) => b.monthKey.localeCompare(a.monthKey));
+      summary.textContent = entries.length
+        ? `Сохранено месяцев: ${entries.length}. Хранятся последние 36 периодов.`
+        : 'Снимок месяца автоматически сохраняется при переходе на следующий месяц.';
+
+      if (!entries.length) {
+        list.innerHTML = `<div class="bg-white rounded-3xl p-6 text-center text-xs text-slate-400 border border-slate-200/80">История пока пуста. Когда наступит новый месяц, итоги предыдущего появятся здесь.</div>`;
+        return;
+      }
+
+      list.innerHTML = entries.map(entry => {
+        const percent = entry.totalBills > 0 ? Math.min(100, Math.round((entry.paidBills / entry.totalBills) * 100)) : 0;
+        return `
+          <article class="bg-white rounded-[26px] p-4 border border-slate-200/70 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-slate-900">${escapeHtml(formatMonthTitle(entry.monthKey))}</h3>
+              <span class="text-[10px] font-semibold text-slate-400">Сохранено ${new Date(entry.savedAt).toLocaleDateString('ru-RU')}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="rounded-2xl bg-indigo-50 p-3">
+                <div class="text-[10px] font-semibold text-indigo-700">Общий доход</div>
+                <div class="text-base font-extrabold text-indigo-950 mt-1">${formatMoney(entry.totalIncome)}</div>
+              </div>
+              <div class="rounded-2xl bg-slate-50 p-3">
+                <div class="text-[10px] font-semibold text-slate-500">Запланировано по счетам</div>
+                <div class="text-base font-extrabold text-slate-900 mt-1">${formatMoney(entry.totalBills)}</div>
+              </div>
+              <div class="rounded-2xl bg-emerald-50 p-3">
+                <div class="text-[10px] font-semibold text-emerald-700">Оплачено</div>
+                <div class="text-base font-extrabold text-emerald-900 mt-1">${formatMoney(entry.paidBills)}</div>
+              </div>
+              <div class="rounded-2xl bg-amber-50 p-3">
+                <div class="text-[10px] font-semibold text-amber-700">Осталось оплатить</div>
+                <div class="text-base font-extrabold text-amber-900 mt-1">${formatMoney(entry.unpaidBills)}</div>
+              </div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px] font-semibold text-slate-500"><span>Оплата счетов</span><span>${percent}%</span></div>
+              <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-emerald-500" style="width:${percent}%"></div></div>
+            </div>
+            ${entry.bills && entry.bills.length ? `
+              <details class="text-xs">
+                <summary class="cursor-pointer font-bold text-indigo-700">Показать счета (${entry.bills.length})</summary>
+                <div class="pt-2 space-y-1.5">
+                  ${entry.bills.map(bill => `<div class="flex items-center justify-between gap-2"><span class="truncate text-slate-600">${bill.paid ? '✓ ' : '○ '}${escapeHtml(bill.title)}</span><span class="shrink-0 font-bold text-slate-800">${formatMoney(bill.amount)}</span></div>`).join('')}
+                </div>
+              </details>` : ''}
+          </article>`;
+      }).join('');
     }
 
     function renderCloudUi() {
       const dot = document.getElementById('cloudStatusDot');
-      const text = document.getElementById('cloudStatusText');
+      const textEl = document.getElementById('cloudStatusText');
       const meta = document.getElementById('cloudSyncMeta');
       const connectedCard = document.getElementById('cloudConnectedCard');
       const navDot = document.getElementById('cloudNavDot');
+      const conflictPanel = document.getElementById('cloudConflictPanel');
+      const hasSettings = Boolean(cloudSettings && cloudSettings.config);
+      const connected = cloudConnectionState === 'connected';
 
-      const hasCloud = Boolean(cloudSettings && cloudSettings.config);
-      navDot.classList.toggle('hidden', !hasCloud);
+      navDot.classList.toggle('hidden', !connected);
+      connectedCard.classList.toggle('hidden', !hasSettings);
+      conflictPanel.classList.toggle('hidden', !syncConflictInfo);
 
-      if (hasCloud) {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 pulse-dot shrink-0';
-        text.className = 'text-xs font-semibold text-emerald-700 truncate';
-        text.textContent = 'Синхронизировано';
-        connectedCard.classList.remove('hidden');
+      const status = {
+        offline: { label: 'Локально', dot: 'bg-slate-400', text: 'text-xs font-medium text-slate-500 truncate' },
+        connecting: { label: 'Подключение…', dot: 'bg-amber-500 pulse-dot', text: 'text-xs font-semibold text-amber-700 truncate' },
+        connected: { label: 'Облако подключено', dot: 'bg-emerald-500 pulse-dot', text: 'text-xs font-semibold text-emerald-700 truncate' },
+        error: { label: 'Ошибка облака', dot: 'bg-rose-500', text: 'text-xs font-semibold text-rose-700 truncate' },
+        conflict: { label: 'Нужно разрешить конфликт', dot: 'bg-amber-500 pulse-dot', text: 'text-xs font-semibold text-amber-800 truncate' }
+      }[cloudConnectionState] || { label: 'Локально', dot: 'bg-slate-400', text: 'text-xs font-medium text-slate-500 truncate' };
+
+      dot.className = `w-2 h-2 rounded-full shrink-0 ${status.dot}`;
+      textEl.className = status.text;
+      textEl.textContent = status.label;
+
+      const connectedTitle = document.getElementById('cloudConnectedTitle');
+      if (connectedTitle) connectedTitle.textContent = connected ? '✅ Облако подключено' : '☁️ Настройки облака сохранены';
+      if (hasSettings) {
         document.getElementById('cloudPairSummary').textContent =
-          `Бюджет: «${state.name}» • Код: ${state.roomCode}`;
-      } else {
-        dot.className = 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
-        text.className = 'text-xs font-medium text-slate-500 truncate';
-        text.textContent = 'Локально';
-        connectedCard.classList.add('hidden');
+          `Бюджет: «${state.name}» • доступ по защищённой ссылке-приглашению`;
       }
 
       if (state.updatedAt) {
         const timeStr = new Date(state.updatedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-        meta.textContent = state.updatedBy ? `• обновил(а) ${state.updatedBy} в ${timeStr}` : `• ${timeStr}`;
+        meta.textContent = state.updatedBy ? `• обновлено ${timeStr} (${state.updatedBy})` : `• ${timeStr}`;
+      } else {
+        meta.textContent = '';
       }
     }
 
@@ -2488,7 +1841,14 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       return null;
     }
 
-    function makeRoomDocId(secret) {
+    async function makeRoomDocId(secret) {
+      const bytes = new TextEncoder().encode(String(secret || ''));
+      const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+      const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+      return 'room_' + hash;
+    }
+
+    function makeLegacyRoomDocId(secret) {
       const clean = String(secret || '').trim().toLowerCase();
       let hash = 2166136261;
       for (let i = 0; i < clean.length; i++) {
@@ -2498,46 +1858,203 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
       return 'room_' + (hash >>> 0).toString(16);
     }
 
-    function scheduleCloudPush(reason = 'update') {
-      if (!firestoreDocRef || isApplyingRemoteState) return;
-      clearTimeout(syncDebounceTimer);
-      syncDebounceTimer = setTimeout(async () => {
-        try {
-          await setDoc(firestoreDocRef, {
-            payload: JSON.stringify(state),
-            updatedBy: state.updatedBy || clientId,
-            clientId,
-            reason,
-            updatedAtMs: Date.now(),
-            serverTime: serverTimestamp()
-          }, { merge: true });
-        } catch (err) {
-          console.error('Ошибка отправки в облако:', err);
+    async function resolveSecureRoom(db, roomSecret, spaceObj, api) {
+      if (/^[a-f0-9]{64}$/i.test(roomSecret)) {
+        const roomId = await makeRoomDocId(roomSecret);
+        return { roomCode: roomSecret, roomId, ref: api.doc(db, 'couple_budgets', roomId) };
+      }
+
+      const legacyId = makeLegacyRoomDocId(roomSecret);
+      const legacyRef = api.doc(db, 'couple_budgets', legacyId);
+      const migration = await api.runTransaction(db, async transaction => {
+        const legacySnapshot = await transaction.get(legacyRef);
+        const legacyData = legacySnapshot.exists() ? legacySnapshot.data() : {};
+        const existingToken = String(legacyData.migratedToRoomCode || '');
+        if (/^[a-f0-9]{64}$/i.test(existingToken)) {
+          const existingRoomId = await makeRoomDocId(existingToken);
+          return { roomCode: existingToken, roomId: existingRoomId, migrated: false };
         }
-      }, 250);
+
+        const nextToken = createSecureRoomCode();
+        const nextRoomId = await makeRoomDocId(nextToken);
+        const nextRef = api.doc(db, 'couple_budgets', nextRoomId);
+        const nextSnapshot = await transaction.get(nextRef);
+        if (!nextSnapshot.exists()) {
+          let sourceState = spaceObj;
+          if (legacyData.payload) {
+            try { sourceState = JSON.parse(legacyData.payload) || spaceObj; } catch (_) {}
+          }
+          const migratedState = { ...sourceState, roomCode: nextToken };
+          transaction.set(nextRef, {
+            payload: JSON.stringify(migratedState),
+            updatedBy: legacyData.updatedBy || spaceObj.updatedBy || clientId,
+            clientId,
+            reason: 'secure-room-migration',
+            updatedAtMs: Date.now(),
+            revision: 1,
+            serverTime: api.serverTimestamp()
+          });
+        }
+        transaction.set(legacyRef, {
+          migratedToRoomCode: nextToken,
+          migratedToRoomId: nextRoomId,
+          migratedAtMs: Date.now()
+        }, { merge: true });
+        return { roomCode: nextToken, roomId: nextRoomId, migrated: true };
+      });
+
+      return { ...migration, ref: api.doc(db, 'couple_budgets', migration.roomId) };
     }
 
-    function connectFirestoreSync(settings, spaceObj = state) {
+    function preserveSyncConflict(remoteData, roomId) {
+      syncConflictInfo = {
+        roomId,
+        localState: JSON.parse(JSON.stringify(state)),
+        remotePayload: String(remoteData.payload || ''),
+        remoteUpdatedAtMs: Number(remoteData.updatedAtMs) || 0,
+        remoteUpdatedBy: String(remoteData.updatedBy || 'Другой участник')
+      };
+      try {
+        localStorage.setItem(`couple_budget_conflict_v1_${roomId}`, JSON.stringify(syncConflictInfo));
+      } catch (error) {
+        console.error('Не удалось сохранить копию конфликта:', error);
+      }
+      cloudConnectionState = 'conflict';
+      renderCloudUi();
+      showToast('Изменения с другого устройства сохранены отдельно. Выбери версию.', 'error');
+    }
+
+    function resolveSyncConflict(choice) {
+      if (!syncConflictInfo) return;
+      try {
+        if (choice === 'remote') {
+          const remote = JSON.parse(syncConflictInfo.remotePayload);
+          state = sanitizeSpace(remote, state.id, remote.name || state.name, remote.icon || state.icon, remote.type || state.type, state.roomCode);
+        }
+        localStorage.removeItem(`couple_budget_conflict_v1_${syncConflictInfo.roomId}`);
+        syncConflictInfo = null;
+        cloudConnectionState = 'connected';
+        pendingLocalSync = true;
+        commitStateChange(choice === 'remote' ? 'принята облачная версия' : 'оставлена локальная версия');
+        showToast('Версия сохранена и отправлена в облако', 'success');
+      } catch (error) {
+        console.error('Ошибка разрешения конфликта:', error);
+        showToast('Не удалось восстановить выбранную версию', 'error');
+      }
+    }
+
+    function scheduleCloudPush(reason = 'update') {
+      if (!firestoreDocRef || !firestoreDb || !firestoreApi || isApplyingRemoteState || syncConflictInfo) return;
+      clearTimeout(syncDebounceTimer);
+      syncDebounceTimer = setTimeout(async () => {
+        const targetRef = firestoreDocRef;
+        const localStamp = Number(state.updatedAt) || Date.now();
+        const payload = JSON.stringify(state);
+        const api = firestoreApi;
+        try {
+          await api.runTransaction(firestoreDb, async transaction => {
+            const snapshot = await transaction.get(targetRef);
+            const remote = snapshot.exists() ? snapshot.data() : null;
+            const remoteStamp = remote ? Number(remote.updatedAtMs) || 0 : 0;
+            if (syncConflictInfo) throw new Error('SYNC_CONFLICT');
+            if (remote && remote.clientId !== clientId && remoteStamp > lastCloudUpdateMs) {
+              throw new Error('SYNC_CONFLICT');
+            }
+            transaction.set(targetRef, {
+              payload,
+              updatedBy: state.updatedBy || clientId,
+              clientId,
+              reason,
+              updatedAtMs: Date.now(),
+              revision: Math.max(0, Number(remote && remote.revision) || 0) + 1,
+              serverTime: api.serverTimestamp()
+            });
+          });
+          if (Number(state.updatedAt) === localStamp) pendingLocalSync = false;
+        } catch (err) {
+          if (err && err.message === 'SYNC_CONFLICT') {
+            try {
+              const snapshot = await api.getDoc(targetRef);
+              if (snapshot.exists()) preserveSyncConflict(snapshot.data(), targetRef.id);
+            } catch (readError) {
+              console.error('Не удалось получить конфликтующую версию:', readError);
+            }
+          } else {
+            cloudConnectionState = 'error';
+            renderCloudUi();
+            console.error('Ошибка отправки в облако:', err);
+            showToast('Не удалось сохранить изменения в облаке. Локальная копия сохранена.', 'error');
+          }
+        }
+      }, 350);
+    }
+
+    async function connectFirestoreSync(settings, spaceObj = state) {
+      const sequence = ++cloudConnectSequence;
       try {
         if (typeof unsubscribeFirestore === 'function') {
           unsubscribeFirestore();
           unsubscribeFirestore = null;
         }
+        firestoreDocRef = null;
+        firestoreDb = null;
+        cloudConnectionState = 'connecting';
+        renderCloudUi();
 
-        const roomSecret = (spaceObj && spaceObj.roomCode) || settings.secret || 'our-family-budget';
-        const appName = 'couple-budget-' + (settings.config.projectId || 'app');
-        const fbApp = initializeApp(settings.config, appName);
-        const db = getFirestore(fbApp);
-        const roomId = makeRoomDocId(roomSecret);
-        firestoreDocRef = doc(db, 'couple_budgets', roomId);
+        const [appSdk, authSdk, dbSdk] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')
+        ]);
+        if (sequence !== cloudConnectSequence) return;
 
-        unsubscribeFirestore = onSnapshot(firestoreDocRef, snapshot => {
+        firebaseAppSdk = appSdk;
+        firebaseAuthSdk = authSdk;
+        firestoreApi = dbSdk;
+        const appName = 'family-budget-' + (settings.config.projectId || 'app');
+        const fbApp = appSdk.getApps().find(app => app.name === appName) || appSdk.initializeApp(settings.config, appName);
+        const auth = authSdk.getAuth(fbApp);
+        if (!auth.currentUser) await authSdk.signInAnonymously(auth);
+        if (sequence !== cloudConnectSequence) return;
+
+        firestoreDb = dbSdk.getFirestore(fbApp);
+        const resolvedRoom = await resolveSecureRoom(firestoreDb, (spaceObj && spaceObj.roomCode) || settings.secret || '', spaceObj, dbSdk);
+        if (sequence !== cloudConnectSequence) return;
+
+        if (resolvedRoom.roomCode !== state.roomCode) {
+          state.roomCode = resolvedRoom.roomCode;
+          settings.secret = resolvedRoom.roomCode;
+          if (cloudSettings) {
+            cloudSettings.secret = resolvedRoom.roomCode;
+            saveCloudSettings(cloudSettings);
+          }
+          saveSpacesStore();
+          const secretInput = document.getElementById('partnerSecretInput');
+          if (secretInput) secretInput.value = resolvedRoom.roomCode;
+          showToast('Создана новая защищённая ссылка. Отправь её участникам бюджета.', 'success');
+        }
+
+        firestoreDocRef = resolvedRoom.ref;
+        lastCloudUpdateMs = 0;
+        syncConflictInfo = null;
+
+        unsubscribeFirestore = dbSdk.onSnapshot(firestoreDocRef, snapshot => {
+          if (sequence !== cloudConnectSequence || state.id !== spaceObj.id) return;
+          cloudConnectionState = 'connected';
           if (!snapshot.exists()) {
-            scheduleCloudPush('init');
+            renderCloudUi();
+            if (!pendingLocalSync) {
+              pendingLocalSync = true;
+              scheduleCloudPush('init');
+            }
             return;
           }
+
           const data = snapshot.data();
-          if (!data || !data.payload) return;
+          if (!data || !data.payload) {
+            renderCloudUi();
+            return;
+          }
 
           try {
             const remoteParsed = JSON.parse(data.payload);
@@ -2547,48 +2064,64 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
               remoteParsed.name || state.name,
               remoteParsed.icon || state.icon,
               remoteParsed.type || state.type,
-              roomSecret
+              state.roomCode
             );
             const remoteStamp = Number(data.updatedAtMs) || Number(remoteState.updatedAt) || 0;
             const localStamp = Number(state.updatedAt) || 0;
+            lastCloudUpdateMs = Math.max(lastCloudUpdateMs, remoteStamp);
 
-            if (data.clientId !== clientId && remoteStamp > localStamp) {
+            if (data.clientId === clientId) {
+              pendingLocalSync = false;
+            } else if (remoteStamp > localStamp && pendingLocalSync) {
+              preserveSyncConflict(data, firestoreDocRef.id);
+              return;
+            } else if (remoteStamp > localStamp) {
               isApplyingRemoteState = true;
-              const prevId = state.id;
-              state = { ...remoteState, id: prevId };
+              state = { ...remoteState, id: state.id };
+              pendingLocalSync = false;
               saveSpacesStore();
               renderAll();
               checkCalendarMonthChange();
-              showToast('Синхронизировано с облаком ☁️', 'success');
-              setTimeout(() => {
-                isApplyingRemoteState = false;
-              }, 120);
+              showToast('Получены изменения с другого устройства ☁️', 'success');
+              queueMicrotask(() => { isApplyingRemoteState = false; });
+            } else if (localStamp > remoteStamp && !pendingLocalSync) {
+              pendingLocalSync = true;
+              scheduleCloudPush('local-newer');
             }
-          } catch (e) {
-            console.error('Ошибка чтения данных из облака:', e);
+            renderCloudUi();
+          } catch (error) {
+            console.error('Ошибка чтения данных из облака:', error);
+            cloudConnectionState = 'error';
+            renderCloudUi();
           }
-        }, err => {
-          console.error('Ошибка подписки Firestore:', err);
-          showToast('Проверьте правила Rules и настройки Firebase', 'error');
+        }, error => {
+          if (sequence !== cloudConnectSequence) return;
+          cloudConnectionState = 'error';
+          renderCloudUi();
+          console.error('Ошибка подписки Firestore:', error);
+          showToast('Проверь Firebase Authentication и правила Firestore', 'error');
         });
-      } catch (err) {
-        console.error('Ошибка инициализации Firebase:', err);
-        showToast('Не удалось подключиться к Firebase', 'error');
+        renderCloudUi();
+      } catch (error) {
+        if (sequence !== cloudConnectSequence) return;
+        cloudConnectionState = 'error';
+        renderCloudUi();
+        console.error('Ошибка инициализации Firebase:', error);
+        showToast('Не удалось подключить облако. Проверь настройки Firebase.', 'error');
       }
     }
 
     function buildSpaceShareUrl(spaceObj = state) {
       try {
         const payload = {
+          version: 2,
           space: {
-            id: spaceObj.id,
             name: spaceObj.name,
             icon: spaceObj.icon,
             type: spaceObj.type,
             roomCode: spaceObj.roomCode
           },
-          config: cloudSettings && cloudSettings.config ? cloudSettings.config : null,
-          snapshot: spaceObj
+          config: cloudSettings && cloudSettings.config ? cloudSettings.config : null
         };
         const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
         const url = new URL(window.location.href);
@@ -2607,13 +2140,16 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
         const decodedJson = decodeURIComponent(escape(atob(pairParam)));
         const parsed = JSON.parse(decodedJson);
         if (!parsed) return;
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('pair');
+        window.history.replaceState({}, '', cleanUrl.toString());
 
         // Поддержка нового формата (с поддержкой любого бюджета) и старого формата пары
         if (parsed.space && parsed.space.roomCode) {
           const roomCode = String(parsed.space.roomCode).trim();
           const newId = 'shared_' + roomCode.toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 24) + '_' + Math.random().toString(36).slice(2, 5);
           const importedSpace = sanitizeSpace(
-            parsed.snapshot || {},
+            parsed.snapshot && !parsed.config ? parsed.snapshot : {},
             newId,
             parsed.space.name || 'Общий бюджет',
             parsed.space.icon || '👥',
@@ -2719,12 +2255,14 @@ url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMExce
     }
 
     function getServiceWorkerContent() {
-      return `const CACHE_NAME = '${CACHE_VERSION}';
-const ASSETS = ['./', './index.html', './manifest.json'];
+      return `const CACHE_NAME = 'family-budget-pwa-v6';
+const APP_SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(APP_SHELL))
+      .catch(error => console.warn('Не удалось полностью сохранить приложение офлайн:', error))
   );
   self.skipWaiting();
 });
@@ -2732,25 +2270,38 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
-    )
+      Promise.all(keys.filter(key => key.startsWith('family-budget-pwa-') && key !== CACHE_NAME).map(key => caches.delete(key)))
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).then(response => {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put('./index.html', copy));
+        return response;
+      }).catch(() => caches.match('./index.html').then(cached => cached || caches.match('./')))
+    );
+    return;
+  }
 
   event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)).catch(() => {});
+    caches.match(request).then(cached => {
+      const network = fetch(request).then(response => {
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+        }
         return response;
-      })
-      .catch(() => caches.match(event.request))
+      }).catch(() => cached);
+      return cached || network;
+    })
   );
 });
 `;
@@ -2823,6 +2374,8 @@ self.addEventListener('fetch', event => {
         saveSpacesStore();
         spacesStore.activeSpaceId = target.id;
         state = target;
+        syncConflictInfo = null;
+        pendingLocalSync = false;
         saveSpacesStore();
         document.getElementById('partnerSecretInput').value = state.roomCode || '';
         if (cloudSettings) {
@@ -2848,6 +2401,8 @@ self.addEventListener('fetch', event => {
       if (delBtn) {
         const id = delBtn.dataset.spaceId;
         if (spacesStore.spaces.length <= 1) return;
+        const candidate = spacesStore.spaces.find(space => space.id === id);
+        if (!window.confirm(\`Удалить бюджет «\${candidate ? candidate.name : ''}» с этого устройства? Облачные данные автоматически не удаляются.\`)) return;
         spacesStore.spaces = spacesStore.spaces.filter(s => s.id !== id);
         if (state.id === id) {
           state = spacesStore.spaces[0];
@@ -2926,7 +2481,7 @@ self.addEventListener('fetch', event => {
           const icon = document.getElementById('newSpaceIconSelect').value || (selectedNewSpaceType === 'personal' ? '🙋‍♀️' : '👥');
           const defaultTitle = selectedNewSpaceType === 'personal' ? 'Мой личный бюджет' : 'Общий бюджет';
           const name = (rawName || defaultTitle).slice(0, 32);
-          const roomCode = 'space-' + Math.random().toString(36).slice(2, 9);
+          const roomCode = createSecureRoomCode();
           const newSpace = createDefaultSpace(
             'space_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
             name,
@@ -3216,8 +2771,11 @@ self.addEventListener('fetch', event => {
         connectFirestoreSync(cloudSettings, state);
         scheduleCloudPush('connect');
         renderAll();
-        showToast('Автосинхронизация подключена ☁️', 'success');
+        showToast('Настройки сохранены. Проверяем подключение к облаку…', 'info');
       });
+
+      document.getElementById('resolveLocalConflictBtn').addEventListener('click', () => resolveSyncConflict('local'));
+      document.getElementById('resolveRemoteConflictBtn').addEventListener('click', () => resolveSyncConflict('remote'));
 
       document.getElementById('disconnectCloudBtn').addEventListener('click', () => {
         if (typeof unsubscribeFirestore === 'function') {
@@ -3225,6 +2783,11 @@ self.addEventListener('fetch', event => {
           unsubscribeFirestore = null;
         }
         firestoreDocRef = null;
+        firestoreDb = null;
+        cloudConnectionState = 'offline';
+        syncConflictInfo = null;
+        pendingLocalSync = false;
+        cloudConnectSequence++;
         cloudSettings = null;
         saveCloudSettings(null);
         renderAll();
@@ -3236,7 +2799,24 @@ self.addEventListener('fetch', event => {
 service cloud.firestore {
   match /databases/{database}/documents {
     match /couple_budgets/{roomId} {
-      allow read, write: if true;
+      function validBudget() {
+        return request.resource.data.keys().hasAll(['payload', 'updatedBy', 'clientId', 'reason', 'updatedAtMs', 'revision', 'serverTime'])
+          && request.resource.data.keys().hasOnly(['payload', 'updatedBy', 'clientId', 'reason', 'updatedAtMs', 'revision', 'serverTime'])
+          && request.resource.data.payload is string
+          && request.resource.data.payload.size() < 900000
+          && request.resource.data.updatedBy is string
+          && request.resource.data.clientId is string
+          && request.resource.data.reason is string
+          && request.resource.data.updatedAtMs is int
+          && request.resource.data.revision is int
+          && request.resource.data.revision > 0;
+      }
+      allow get: if request.auth != null && roomId.matches('room_[a-f0-9]{64}');
+      allow list: if false;
+      allow create, update: if request.auth != null
+        && roomId.matches('room_[a-f0-9]{64}')
+        && validBudget();
+      allow delete: if false;
     }
   }
 }`;
@@ -3320,7 +2900,7 @@ service cloud.firestore {
       });
 
       if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js').then(registration => registration.update()).catch(error => console.warn('Service Worker недоступен:', error));
       }
     }
 
