@@ -251,7 +251,7 @@ sandbox.backupSource={...sampleBudget,roomCode:'private-room-key'};
 assert.equal(vm.runInContext("JSON.stringify(backupDocument([backupSource])).includes('private-room-key')",ctx),false);
 const copy=vm.runInContext("buildRestoredBudgets(backupDocument([backupSource]),()=> 'a'.repeat(64))[0]",ctx);
 assert.equal(copy.roomCode,'a'.repeat(64));
-assert.notEqual(copy.id,backupSource.id);
+assert.notEqual(copy.id,sandbox.backupSource.id);
 assert.equal(copy.categoryLimits.food,100);
 assert.equal(copy.goals[0].saved,2500.55);
 assert.equal(copy.bills.length,3);
