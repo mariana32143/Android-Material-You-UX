@@ -10,8 +10,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Наш Бюджет">
   <title>Наш Бюджет — Совместные финансы</title>
-  <link id="faviconLink" rel="icon" href="data:image/svg+xml,&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 100 100&quot;&gt;&lt;rect width=&quot;100&quot; height=&quot;100&quot; rx=&quot;22&quot; fill=&quot;%234f46e5&quot;/&gt;&lt;text y=&quot;.9em&quot; x=&quot;50%&quot; text-anchor=&quot;middle&quot; font-size=&quot;70&quot;&gt;💑&lt;/text&gt;&lt;/svg&gt;">
-  <link id="appleTouchIcon" rel="apple-touch-icon" href="data:image/svg+xml,&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 100 100&quot;&gt;&lt;rect width=&quot;100&quot; height=&quot;100&quot; rx=&quot;22&quot; fill=&quot;%234f46e5&quot;/&gt;&lt;text y=&quot;.9em&quot; x=&quot;50%&quot; text-anchor=&quot;middle&quot; font-size=&quot;70&quot;&gt;💑&lt;/text&gt;&lt;/svg&gt;">
+  <link id="faviconLink" rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="./icon.svg">
   <link id="pwaManifestLink" rel="manifest" href="./manifest.json">
   <style>
     /* Основные стили Material You для Android PWA */
@@ -1988,6 +1988,7 @@
         localState: JSON.parse(JSON.stringify(state)),
         remotePayload: String(remoteData.payload || ''),
         remoteUpdatedAtMs: Number(remoteData.updatedAtMs) || 0,
+        remoteRevision: Math.max(0, Number(remoteData.revision) || 0),
         remoteUpdatedBy: String(remoteData.updatedBy || 'Другой участник')
       };
       try {
@@ -1995,6 +1996,9 @@
       } catch (error) {
         console.error('Не удалось сохранить копию конфликта:', error);
       }
+      lastCloudRevision = Math.max(lastCloudRevision, syncConflictInfo.remoteRevision || 0);
+      lastCloudUpdateMs = Math.max(lastCloudUpdateMs, syncConflictInfo.remoteUpdatedAtMs || 0);
+      lastAppliedCloudPayload = syncConflictInfo.remotePayload;
       cloudConnectionState = 'conflict';
       renderCloudUi();
       showToast('Изменения с другого устройства сохранены отдельно. Выбери версию.', 'error');
@@ -2127,6 +2131,9 @@
             const parsedConflict = JSON.parse(savedConflict);
             if (parsedConflict && parsedConflict.roomId === firestoreDocRef.id && parsedConflict.remotePayload) {
               syncConflictInfo = parsedConflict;
+              lastCloudRevision = Math.max(lastCloudRevision, Number(parsedConflict.remoteRevision) || 0);
+              lastCloudUpdateMs = Math.max(lastCloudUpdateMs, Number(parsedConflict.remoteUpdatedAtMs) || 0);
+              lastAppliedCloudPayload = String(parsedConflict.remotePayload || '');
             }
           }
         } catch (_) {}
@@ -2350,24 +2357,20 @@
       return JSON.stringify({
         name: 'Наш Бюджет — Совместные финансы',
         short_name: 'Наш Бюджет',
+        description: 'Личный и семейный бюджет: доходы, счета, история по месяцам и совместный доступ.',
+        lang: 'ru',
         start_url: './',
         scope: './',
         display: 'standalone',
+        orientation: 'portrait',
         background_color: '#f6f7fc',
         theme_color: '#5438dc',
         icons: [
-          {
-            src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="%235438dc"/><text y="132" x="96" text-anchor="middle" font-size="110">💑</text></svg>',
-            sizes: '192x192',
-            type: 'image/svg+xml',
-            purpose: 'any maskable'
-          },
-          {
-            src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="%235438dc"/><text y="352" x="256" text-anchor="middle" font-size="290">💑</text></svg>',
-            sizes: '512x512',
-            type: 'image/svg+xml',
-            purpose: 'any maskable'
-          }
+          { src: './icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }
+        ],
+        shortcuts: [
+          { name: 'Обзор бюджета', short_name: 'Обзор', url: './#overview', icons: [{ src: './icon.svg', sizes: 'any', type: 'image/svg+xml' }] },
+          { name: 'История бюджета', short_name: 'История', url: './#history', icons: [{ src: './icon.svg', sizes: 'any', type: 'image/svg+xml' }] }
         ]
       }, null, 2);
     }
