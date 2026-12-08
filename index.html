@@ -1225,7 +1225,7 @@
         bills: billsList,
         history: Array.isArray(raw.history)
           ? raw.history
-              .filter(entry => entry && typeof entry === 'object' && typeof entry.monthKey === 'string' && /^\\d{4}-\\d{2}$/.test(entry.monthKey))
+              .filter(entry => entry && typeof entry === 'object' && typeof entry.monthKey === 'string' && /^\d{4}-\d{2}$/.test(entry.monthKey))
               .map(entry => ({
                 monthKey: entry.monthKey,
                 savedAt: Number(entry.savedAt) || Date.now(),
@@ -1238,8 +1238,8 @@
                   amount: Math.max(0, Number(b.amount) || 0),
                   category: CATEGORIES.some(c => c.id === b.category) ? b.category : 'other',
                   paid: Boolean(b.paid),
-              oneTime: b.oneTime === true,
-              purchaseDate: validPurchaseDate(b.purchaseDate)
+                  oneTime: b.oneTime === true,
+                  purchaseDate: validPurchaseDate(b.purchaseDate)
                 })) : []
               }))
               .slice(-36)
@@ -2459,6 +2459,7 @@
 
     function getCleanHtmlForExport() {
       const clone = document.documentElement.cloneNode(true);
+      clone.querySelector('#receiptOcrLibrary')?.remove();
       const toastContainer = clone.querySelector('#toastContainer');
       if (toastContainer) toastContainer.innerHTML = '';
       const sheets = clone.querySelectorAll('.sheet-backdrop');
@@ -2609,6 +2610,7 @@ self.addEventListener('fetch', event => {
         receiptOcrLoader = new Promise((resolve, reject) => {
           const script = document.createElement('script');
           script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js';
+          script.id = 'receiptOcrLibrary';
           script.async = true;
           script.referrerPolicy = 'no-referrer';
           script.onload = () => window.Tesseract?.createWorker ? resolve(window.Tesseract) : reject(new Error('OCR unavailable'));
@@ -2649,8 +2651,8 @@ self.addEventListener('fetch', event => {
         });
         const result = await worker.recognize(file);
         const receipt = parseReceiptText(result.data.text);
-        if (!sameBudget()) {
-          status.textContent = 'Бюджет или вкладка изменились. Сканирование не добавило расход.';
+        if (!sameBudget() || document.querySelector('.sheet-backdrop.open')) {
+          status.textContent = 'Открыта другая форма или изменился бюджет. Повторите сканирование.';
           return;
         }
         openExpenseModal();
