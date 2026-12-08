@@ -6,6 +6,7 @@ const html = fs.readFileSync('index.html', 'utf8');
 const sw = fs.readFileSync('sw.js', 'utf8');
 const manifestText = fs.readFileSync('manifest.json', 'utf8');
 const manifest = JSON.parse(manifestText);
+const rules = fs.readFileSync('firestore.rules', 'utf8');
 
 const moduleScripts = [...html.matchAll(/<script\s+type=["']module["']\s*>([\s\S]*?)<\/script>/gi)];
 assert.equal(moduleScripts.length, 1, 'Expected exactly one app module script');
@@ -23,6 +24,10 @@ assert.ok(!html.includes('allow read, write: if true'), 'Unsafe Firestore rules 
 assert.ok(!html.includes('bard-frontend.firebaseapp.com'), 'Temporary host Firebase config found');
 assert.ok(!html.includes('__initial_auth_token'), 'Temporary host token injection found');
 assert.ok(!html.includes('snapshot: spaceObj'), 'Financial snapshot found in invitation payload');
+assert.ok(!rules.includes('allow read, write: if true'), 'Unsafe Firestore rules found');
+assert.ok(rules.includes('allow list: if false'), 'Firestore collection listing must be disabled');
+assert.ok(rules.includes('request.auth != null'), 'Firestore reads/writes must require authentication');
+assert.ok(rules.includes('room_[a-f0-9]{64}'), 'Firestore rule must restrict access to hashed room IDs');
 
 const staticIds = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]));
 const referencedIds = new Set([...moduleScripts[0][1].matchAll(/getElementById\(["']([^"']+)["']\)/g)].map(match => match[1]));
