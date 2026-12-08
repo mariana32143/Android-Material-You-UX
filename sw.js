@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nash-budget-pwa-v1';
-const ASSETS = [
+const CACHE_NAME = 'nash-budget-cloud-pwa-v2';
+const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
@@ -8,7 +8,7 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting())
   );
 });
 
@@ -21,19 +21,23 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  const url = event.request.url;
+  // Не перехватываем реалтайм-запросы к Firebase / Google APIs
+  if (event.request.method !== 'GET' || url.includes('firestore.googleapis.com') || url.includes('identitytoolkit')) {
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+      const net = fetch(event.request)
+        .then((res) => {
+          if (res && res.status === 200 && res.type !== 'opaque') {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
           }
-          return response;
+          return res;
         })
         .catch(() => cached);
-      return cached || networkFetch;
+      return cached || net;
     })
   );
 });
