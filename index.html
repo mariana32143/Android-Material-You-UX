@@ -89,6 +89,29 @@
     .expense-donut { width: 144px; height: 144px; border-radius: 50%; margin: 4px auto 12px; display: grid; place-items: center; }
     .expense-donut-center { width: 98px; height: 98px; border-radius: 50%; background: #fff; display: grid; place-content: center; text-align: center; font-size: 11px; }
     .feature-swatch { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+    /* Theme preference is local to the device, not synced with financial data. */
+    html[data-theme="dark"] { color-scheme: dark; background: #111827; }
+    html[data-theme="dark"] body { background: #111827 !important; color: #e2e8f0; }
+    html[data-theme="dark"] header, html[data-theme="dark"] nav { background: #1b2435 !important; border-color: #39465b !important; }
+    html[data-theme="dark"] .bg-white, html[data-theme="dark"] [class*="bg-white/95"], html[data-theme="dark"] .feature-card, html[data-theme="dark"] .bottom-sheet, html[data-theme="dark"] .expense-donut-center { background: #202b3c !important; }
+    html[data-theme="dark"] [class*="bg-slate-50"], html[data-theme="dark"] [class*="bg-slate-100"], html[data-theme="dark"] [class*="bg-indigo-50"], html[data-theme="dark"] [class*="bg-indigo-100"], html[data-theme="dark"] [class*="bg-[#f1f3f9]"], html[data-theme="dark"] [class*="bg-[#e3e5ff]"], html[data-theme="dark"] [class*="bg-[#e8ebfa]"] { background-color: #303d55 !important; }
+    html[data-theme="dark"] [class*="bg-emerald-50"], html[data-theme="dark"] .paid-row { background-color: #18392f !important; }
+    html[data-theme="dark"] [class*="bg-amber-50"] { background-color: #44331c !important; }
+    html[data-theme="dark"] [class*="bg-rose-50"] { background-color: #492638 !important; }
+    html[data-theme="dark"] [class*="text-slate-"], html[data-theme="dark"] [class*="text-indigo-"] { color: #d9e2f5; }
+    html[data-theme="dark"] [class*="text-slate-400"], html[data-theme="dark"] [class*="text-slate-500"], html[data-theme="dark"] .feature-hint { color: #b7c4d9; }
+    html[data-theme="dark"] [class*="text-emerald-"] , html[data-theme="dark"] .feature-positive { color: #6ee7b7; }
+    html[data-theme="dark"] [class*="text-amber-"] { color: #fcd34d; }
+    html[data-theme="dark"] [class*="text-rose-"] , html[data-theme="dark"] .feature-negative { color: #fda4af; }
+    html[data-theme="dark"] [class*="border-slate-"], html[data-theme="dark"] .feature-card, html[data-theme="dark"] .feature-row, html[data-theme="dark"] .archive-edit-row { border-color: #44536a !important; }
+    html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]), html[data-theme="dark"] select, html[data-theme="dark"] textarea { background-color: #27344a !important; color: #f1f5f9 !important; border-color: #52617a !important; }
+    html[data-theme="dark"] .feature-button, html[data-theme="dark"] .history-live-label { background: #354568; color: #e0e7ff; }
+    html[data-theme="dark"] .feature-button.primary { background: #4f46e5; color: #fff; }
+    html[data-theme="dark"] .feature-track { background: #44536a; }
+    html[data-theme="dark"] .cloud-feedback { background: #303d55; color: #e2e8f0; }
+    html[data-theme="dark"] .cloud-feedback[data-kind="error"] { background: #492638; color: #fecdd3; border-color: #9f1239; }
+    html[data-theme="dark"] .cloud-feedback[data-kind="success"] { background: #18392f; color: #a7f3d0; }
+    html[data-theme="dark"] #heroBalanceCard { color: #fff; }
     .safe-top-bar {
       padding-top: calc(10px + var(--safe-top));
     }
@@ -708,6 +731,19 @@
 
     <!-- ВКЛАДКА 4: ОБЛАКО И PWA -->
     <section id="tab-cloud" class="hidden space-y-4">
+      <section class="feature-card">
+        <h2 class="feature-title">⚙️ Оформление</h2>
+        <label class="feature-hint" for="themePreferenceSelect">Тема приложения (на этом устройстве)</label>
+        <select id="themePreferenceSelect" class="feature-control"><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select>
+      </section>
+      <section class="feature-card">
+        <h2 class="feature-title">💾 Резервное копирование</h2>
+        <p class="feature-hint">JSON содержит доходы, расходы, историю, цели и лимиты всех локальных бюджетов, но не содержит ключи облака. Храните файл в безопасном месте.</p>
+        <div class="feature-grid"><button type="button" id="exportBackupBtn" class="feature-button primary">Скачать копию</button><button type="button" id="restoreBackupBtn" class="feature-button">Восстановить</button></div>
+        <input id="backupFileInput" type="file" accept=".json,application/json" class="hidden">
+        <p class="feature-hint">Восстановление создаёт независимые локальные копии, не заменяет существующие бюджеты и не подключает Firebase автоматически.</p>
+        <p id="backupStatus" class="feature-hint" role="status" aria-live="polite"></p>
+      </section>
       <!-- Управление бюджетами и общий доступ с другими людьми -->
       <div class="bg-white rounded-[28px] p-4 sm:p-5 border border-slate-200/70 shadow-xs space-y-3">
         <div class="flex items-center justify-between gap-2">
@@ -1193,7 +1229,7 @@
     const SPACES_STORE_KEY = 'couple_budget_spaces_v2';
     const CLOUD_SETTINGS_KEY = 'couple_budget_cloud_settings_v1';
     const CLIENT_ID_KEY = 'couple_budget_client_id_v1';
-    const CACHE_VERSION = 'family-budget-pwa-v13';
+    const CACHE_VERSION = 'family-budget-pwa-v14';
 
     const CATEGORIES = [
       { id: 'housing', label: 'Жильё и коммуналку', icon: '🏠' },
@@ -2794,7 +2830,7 @@
     }
 
     function getServiceWorkerContent() {
-      return `const CACHE_NAME = 'family-budget-pwa-v13';
+      return `const CACHE_NAME = 'family-budget-pwa-v14';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', event => {
@@ -3074,6 +3110,60 @@ self.addEventListener('fetch', event => {
     }
 
 
+
+    function backupDocument(budgets) {
+      return {format:'family-budget-backup',version:1,createdAt:new Date().toISOString(),budgets:budgets.map(b=>{
+        const {roomCode,id,...financial}=b;
+        return JSON.parse(JSON.stringify(financial));
+      })};
+    }
+    function validateBackupDocument(data) {
+      return data && data.format==='family-budget-backup' && data.version===1 && Array.isArray(data.budgets) && data.budgets.length>0 && data.budgets.length<=100 &&
+        data.budgets.every(b=>b && typeof b==='object' && typeof b.name==='string' && isBudgetMonthKey(b.monthKey) && Array.isArray(b.bills) && Array.isArray(b.extraIncomes) && Array.isArray(b.history));
+    }
+    function buildRestoredBudgets(data, tokenGenerator=createSecureRoomCode) {
+      if(!validateBackupDocument(data))throw Error('Неподдерживаемый формат резервной копии.');
+      return data.budgets.map(b=>{
+        const token=tokenGenerator();
+        const id='restored_'+token.slice(0,24);
+        const name=String(b.name).slice(0,24)+' (копия)';
+        return sanitizeSpace({...b,id,name,roomCode:token},id,name,b.icon,b.type,token);
+      });
+    }
+    function downloadBudgetBackup() {
+      const doc=backupDocument(spacesStore.spaces.map(b=>b.id===state.id?state:b));
+      downloadFile('budget-backup-'+getCurrentMonthKey()+'.json',JSON.stringify(doc,null,2),'application/json');
+    }
+    async function restoreBudgetBackup(file) {
+      if(!file)return;
+      const status=document.getElementById('backupStatus');
+      if(file.size>20*1024*1024){status.textContent='Файл больше 20 МБ.';return;}
+      try {
+        const data=JSON.parse(await file.text());
+        const restored=buildRestoredBudgets(data);
+        if(!confirm('Восстановить '+restored.length+' бюджетов как независимые локальные копии? Текущие бюджеты останутся без изменений.'))return;
+        const next={activeSpaceId:restored[0].id,spaces:[...restored,...spacesStore.spaces.map(b=>b.id===state.id?state:b)]};
+        // Persist before switching, so quota errors cannot erase existing data.
+        localStorage.setItem(SPACES_STORE_KEY,JSON.stringify(next));
+        stopCloudSession();
+        spacesStore=next;state=restored[0];
+        activateCloudForCurrentBudget();
+        renderAll();checkCalendarMonthChange();
+        status.textContent='Восстановлено бюджетов: '+restored.length+'. Облако отключено для копий.';
+        showToast('Резервная копия восстановлена','success');
+      } catch(err) {status.textContent='Не удалось восстановить файл. Проверьте формат и свободное место в браузере.';showToast('Ошибка восстановления','error');}
+    }
+    function readThemePreference() {
+      try {const value=localStorage.getItem('family_budget_theme_v1');return ['light','dark','system'].includes(value)?value:'system';} catch(_){return 'system';}
+    }
+    function applyThemePreference(preference) {
+      const dark=preference==='dark'||(preference==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme=dark?'dark':'light';
+      document.getElementById('themePreferenceSelect').value=preference;
+      const meta=document.querySelector('meta[name="theme-color"]');
+      if(meta)meta.content=dark?'#111827':'#5438dc';
+    }
+
     function editCategoryLimit(category) {
       if (!CATEGORIES.some(c=>c.id===category)) return;
       const raw=prompt('Месячный лимит для «'+getCategoryMeta(category).label+'» (₴). 0 — удалить лимит.', String(state.categoryLimits?.[category]||''));
@@ -3118,6 +3208,14 @@ self.addEventListener('fetch', event => {
     }
 
     function bindEvents() {
+      document.getElementById('exportBackupBtn').addEventListener('click',downloadBudgetBackup);
+      document.getElementById('restoreBackupBtn').addEventListener('click',()=>document.getElementById('backupFileInput').click());
+      document.getElementById('backupFileInput').addEventListener('change',e=>{const file=e.target.files?.[0];e.target.value='';restoreBudgetBackup(file);});
+      document.getElementById('themePreferenceSelect').addEventListener('change',e=>{
+        try {localStorage.setItem('family_budget_theme_v1',e.target.value);}catch(_){}
+        applyThemePreference(e.target.value);
+      });
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>applyThemePreference(readThemePreference()));
       // Навигация
       document.querySelectorAll('.nav-tab-btn').forEach(btn => {
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -3697,6 +3795,7 @@ service cloud.firestore {
 
     populateSelects();
     bindEvents();
+    applyThemePreference(readThemePreference());
     checkInviteUrlParams();
     if (cloudSettings && cloudSettings.config) {
       connectFirestoreSync(cloudSettings, state);
