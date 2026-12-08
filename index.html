@@ -46,7 +46,11 @@
 
     .category-progress-fill { background-color: #6366f1; }
     .budget-month-input { padding: 12px; min-height: 44px; }
-    .history-live-card { border: 2px solid #a5b4fc; }
+    .history-archive-card { border-radius: 26px; }
+    .archive-edit-row { border: 1px solid #e2e8f0; border-radius: 16px; padding: 12px; display: grid; gap: 8px; }
+    .archive-edit-row input:not([type="checkbox"]), .archive-edit-row select, .archive-editor-input { width: 100%; min-width: 0; padding: 10px; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; }
+    .archive-editor-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .history-live-card { border-radius: 26px; border: 2px solid #a5b4fc; }
     .history-live-label { background: #eef2ff; color: #4338ca; padding: 5px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; }
     .receipt-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .receipt-actions button { min-width: 0; }
@@ -638,6 +642,7 @@
             <p class="text-xs text-slate-500">Текущий бюджет и архив завершённых месяцев</p>
           </div>
         </div>
+        <button type="button" id="createPastMonthBtn" class="ripple-btn w-full py-2.5 rounded-2xl bg-indigo-50 text-indigo-700 text-xs font-bold">+ Добавить пропущенный месяц</button>
         <p id="historySummary" class="text-xs text-slate-500 pt-2">Текущий месяц обновляется при каждом изменении.</p>
       </div>
       <div id="historyList" class="space-y-3">
@@ -1041,7 +1046,7 @@
           <p id="closingMonthLabel" class="text-sm font-bold text-indigo-950"></p>
           <label for="targetBudgetMonth" class="block text-xs font-bold text-slate-700">Открыть бюджет за месяц</label>
           <input type="month" id="targetBudgetMonth" required class="budget-month-input w-full rounded-xl border border-slate-200 bg-white text-sm font-bold">
-          <p class="text-xs text-slate-600">Можно начать следующий месяц заранее. Прошлые месяцы останутся в истории; повторно открывать их для редактирования нельзя.</p>
+          <p class="text-xs text-slate-600">Можно начать следующий месяц заранее. Прошлые месяцы останутся в истории; их можно редактировать отдельно во вкладке «История».</p>
           <p id="targetBudgetMonthHint" class="text-xs text-slate-600" role="status"></p>
         </div>
         <label class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer">
@@ -1063,6 +1068,43 @@
           Перейти на новый месяц
         </button>
       </div>
+    </div>
+  </div>
+
+  <div id="archiveEditorSheet" class="sheet-backdrop">
+    <div class="bottom-sheet max-w-xl mx-auto" role="dialog" aria-modal="true" aria-labelledby="archiveEditorTitle">
+      <div class="w-10 h-1.5 bg-slate-200 rounded-full mx-auto mb-4"></div>
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h3 id="archiveEditorTitle" class="text-lg font-extrabold">Редактировать месяц</h3>
+        <button type="button" id="closeArchiveEditorBtn" class="w-8 h-8 rounded-full bg-slate-100 font-bold" aria-label="Закрыть">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 mb-3">Изменения касаются только выбранного месяца. Активный бюджет не изменится.</p>
+      <form id="archiveEditorForm" class="space-y-3">
+        <div>
+          <label for="archiveMonthInput" class="block text-xs font-bold mb-1">Месяц</label>
+          <input id="archiveMonthInput" type="month" required class="archive-editor-input">
+        </div>
+        <div>
+          <label for="archiveBaseIncomeInput" class="block text-xs font-bold mb-1">Основной доход (₴)</label>
+          <input id="archiveBaseIncomeInput" type="number" inputmode="decimal" min="0" max="1000000000" step="0.01" required class="archive-editor-input">
+          <p id="archiveLegacyHint" class="hidden text-xs text-slate-600 mt-1">В старом архиве сохранился только общий доход. Он подставлен как основной; при необходимости разделите его на основной и дополнительные вручную.</p>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="font-bold text-sm">Дополнительные доходы</h4>
+          <button type="button" id="archiveAddIncomeBtn" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold">+ Доход</button>
+        </div>
+        <div id="archiveIncomeRows" class="space-y-2"></div>
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="font-bold text-sm">Расходы и счета</h4>
+          <button type="button" id="archiveAddBillBtn" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold">+ Расход</button>
+        </div>
+        <div id="archiveBillRows" class="space-y-2"></div>
+        <div id="archiveEditorTotals" class="bg-indigo-50 rounded-2xl p-3 text-sm font-bold" aria-live="polite"></div>
+        <div class="archive-editor-actions">
+          <button type="button" id="cancelArchiveEditorBtn" class="py-3 rounded-2xl bg-slate-100 text-slate-700 font-bold text-xs">Отмена</button>
+          <button type="submit" class="py-3 rounded-2xl bg-indigo-600 text-white font-bold text-xs">Сохранить изменения</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -1094,7 +1136,7 @@
     const SPACES_STORE_KEY = 'couple_budget_spaces_v2';
     const CLOUD_SETTINGS_KEY = 'couple_budget_cloud_settings_v1';
     const CLIENT_ID_KEY = 'couple_budget_client_id_v1';
-    const CACHE_VERSION = 'family-budget-pwa-v10';
+    const CACHE_VERSION = 'family-budget-pwa-v11';
 
     const CATEGORIES = [
       { id: 'housing', label: 'Жильё и коммуналку', icon: '🏠' },
@@ -1240,6 +1282,7 @@
               .map(entry => ({
                 monthKey: entry.monthKey,
                 savedAt: Number(entry.savedAt) || Date.now(),
+                ...(Number.isFinite(entry.editedAt) ? { editedAt: entry.editedAt } : {}),
                 totalIncome: normalizeMoney(entry.totalIncome),
                 totalBills: normalizeMoney(entry.totalBills),
                 paidBills: normalizeMoney(entry.paidBills),
@@ -1949,6 +1992,120 @@
       }).join('');
     }
 
+
+    function buildEditedArchive(monthKey, baseIncome, extraIncomes, bills, previous = null) {
+      return {
+        monthKey, savedAt: previous?.savedAt || Date.now(), editedAt: Date.now(),
+        ...budgetTotals({ type: 'personal', incomeCombined: baseIncome, extraIncomes, bills }),
+        extraIncomes: extraIncomes.map(item => ({ title: item.title, amount: normalizeMoney(item.amount), category: item.category })),
+        bills: bills.map(bill => ({ title: bill.title, amount: normalizeMoney(bill.amount), category: bill.category, paid: Boolean(bill.paid), oneTime: bill.oneTime === true, purchaseDate: validPurchaseDate(bill.purchaseDate) }))
+      };
+    }
+
+    function canEditArchiveMonth(monthKey, budget, creating) {
+      if (!isBudgetMonthKey(monthKey) || monthKey >= budget.monthKey) return false;
+      const history = budget.history || [];
+      const exists = history.some(entry => entry.monthKey === monthKey);
+      return creating ? !exists && history.length < 36 : exists;
+    }
+
+    let archiveEditorSession = null;
+
+    function archiveRow(kind, item = {}) {
+      const isBill = kind === 'bill';
+      const row = document.createElement('div');
+      row.className = 'archive-edit-row';
+      const categories = isBill ? CATEGORIES : EXTRA_INCOME_CATEGORIES;
+      const defaultCategory = isBill ? 'other' : 'other_income';
+      row.innerHTML = `
+        <label class="text-xs font-bold">Название<input data-field="title" required maxlength="100" type="text" value="${escapeHtml(item.title || '')}"></label>
+        <label class="text-xs font-bold">Сумма (₴)<input data-field="amount" required type="number" inputmode="decimal" min="0" max="1000000000" step="0.01" value="${item.amount == null ? '' : normalizeMoney(item.amount)}"></label>
+        <label class="text-xs font-bold">Категория<select data-field="category">${categories.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.label)}</option>`).join('')}</select></label>
+        ${isBill ? `<label class="flex items-center gap-2 text-xs font-bold"><input data-field="paid" type="checkbox" ${item.paid ? 'checked' : ''}> Оплачено</label>
+        <label class="flex items-center gap-2 text-xs font-bold"><input data-field="oneTime" type="checkbox" ${item.oneTime ? 'checked' : ''}> Разовый расход</label>
+        <label class="text-xs font-bold">Дата покупки<input data-field="purchaseDate" type="date" value="${validPurchaseDate(item.purchaseDate)}"></label>` : ''}
+        <button type="button" data-remove-archive-row class="py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Удалить строку</button>
+      `;
+      row.querySelector('[data-field="category"]').value = categories.some(c => c.id === item.category) ? item.category : defaultCategory;
+      document.getElementById(isBill ? 'archiveBillRows' : 'archiveIncomeRows').appendChild(row);
+    }
+
+    function readArchiveRows(kind) {
+      const isBill = kind === 'bill';
+      const root = document.getElementById(isBill ? 'archiveBillRows' : 'archiveIncomeRows');
+      return [...root.querySelectorAll('.archive-edit-row')].map(row => {
+        const field = name => row.querySelector('[data-field="' + name + '"]');
+        return {
+          title: field('title').value.trim(), amount: normalizeMoney(field('amount').value), category: field('category').value,
+          ...(isBill ? { paid: field('paid').checked, oneTime: field('oneTime').checked, purchaseDate: validPurchaseDate(field('purchaseDate').value) } : {})
+        };
+      });
+    }
+
+    function updateArchiveEditorTotals() {
+      const total = budgetTotals({ type: 'personal', incomeCombined: document.getElementById('archiveBaseIncomeInput').value, extraIncomes: readArchiveRows('income'), bills: readArchiveRows('bill') });
+      document.getElementById('archiveEditorTotals').textContent = 'Доход: ' + formatMoney(total.totalIncome) + ' · Расходы: ' + formatMoney(total.totalBills) + ' · Оплачено: ' + formatMoney(total.paidBills) + ' · Остаток: ' + formatMoney(total.cashOnHand);
+    }
+
+    function previousBudgetMonth(key) {
+      if (!isBudgetMonthKey(key)) return '';
+      const [year, month] = key.split('-').map(Number);
+      return String(year - (month === 1 ? 1 : 0)).padStart(4, '0') + '-' + String(month === 1 ? 12 : month - 1).padStart(2, '0');
+    }
+
+    function openArchiveEditor(monthKey = null) {
+      const creating = monthKey === null;
+      const entry = creating ? null : (state.history || []).find(item => item.monthKey === monthKey);
+      if (!creating && !entry) return;
+      if (creating && (state.history || []).length >= 36) { showToast('Архив заполнен (36 месяцев). Можно редактировать существующие месяцы.', 'info'); return; }
+      archiveEditorSession = { spaceId: state.id, activeMonth: state.monthKey, monthKey, creating, original: entry ? JSON.stringify(entry) : null };
+      const input = document.getElementById('archiveMonthInput');
+      input.disabled = !creating;
+      input.max = previousBudgetMonth(state.monthKey);
+      input.value = creating ? input.max : monthKey;
+      document.getElementById('archiveEditorTitle').textContent = creating ? 'Добавить пропущенный месяц' : 'Редактировать: ' + formatMonthTitle(monthKey);
+      const detailed = entry && Number.isFinite(entry.baseIncome) && Array.isArray(entry.extraIncomes);
+      document.getElementById('archiveBaseIncomeInput').value = detailed ? entry.baseIncome : entry?.totalIncome || 0;
+      document.getElementById('archiveLegacyHint').classList.toggle('hidden', !entry || Boolean(detailed));
+      document.getElementById('archiveIncomeRows').replaceChildren();
+      document.getElementById('archiveBillRows').replaceChildren();
+      if (detailed) entry.extraIncomes.forEach(item => archiveRow('income', item));
+      (entry?.bills || []).forEach(item => archiveRow('bill', item));
+      updateArchiveEditorTotals();
+      openSheet(document.getElementById('archiveEditorSheet'));
+    }
+
+    function closeArchiveEditor() {
+      archiveEditorSession = null;
+      closeSheet(document.getElementById('archiveEditorSheet'));
+    }
+
+    function saveArchiveEditor() {
+      const session = archiveEditorSession;
+      if (!session || session.spaceId !== state.id || session.activeMonth !== state.monthKey) {
+        showToast('Активный бюджет изменился. Откройте редактор заново.', 'error');
+        closeArchiveEditor();
+        return;
+      }
+      const month = session.creating ? document.getElementById('archiveMonthInput').value : session.monthKey;
+      if (!canEditArchiveMonth(month, state, session.creating)) { showToast('Выберите отсутствующий в истории прошедший месяц.', 'error'); return; }
+      const previous = (state.history || []).find(entry => entry.monthKey === month);
+      if (!session.creating && JSON.stringify(previous) !== session.original) {
+        showToast('Месяц изменился на другом устройстве. Откройте редактор заново.', 'error');
+        closeArchiveEditor();
+        return;
+      }
+      const extra = readArchiveRows('income');
+      const bills = readArchiveRows('bill');
+      if ([...extra, ...bills].some(item => !item.title)) { showToast('Заполните названия всех строк.', 'error'); return; }
+      if (bills.some(bill => bill.purchaseDate && bill.purchaseDate.slice(0, 7) !== month) && !confirm('Некоторые даты покупок относятся к другому месяцу. Сохранить их в выбранном месяце?')) return;
+      const edited = buildEditedArchive(month, document.getElementById('archiveBaseIncomeInput').value, extra, bills, previous);
+      state.history = [...(state.history || []).filter(entry => entry.monthKey !== month), edited].sort((a, b) => a.monthKey.localeCompare(b.monthKey));
+      closeArchiveEditor();
+      commitStateChange('редактирование истории');
+      showToast('Месяц сохранён в истории', 'success');
+    }
+
     function renderHistory() {
       const list = document.getElementById('historyList');
       const summary = document.getElementById('historySummary');
@@ -1961,10 +2118,10 @@
       list.innerHTML = entries.map(entry => {
         const percent = entry.totalBills > 0 ? Math.min(100, Math.round((entry.paidBills / entry.totalBills) * 100)) : 0;
         return `
-          <article class="bg-white rounded-[26px] p-4 border border-slate-200/70 shadow-sm space-y-3 ${entry.live ? 'history-live-card' : ''}">
+          <article class="bg-white history-archive-card p-4 border border-slate-200/70 shadow-sm space-y-3 ${entry.live ? 'history-live-card' : ''}">
             <div class="flex items-center justify-between gap-2">
               <h3 class="text-sm font-extrabold text-slate-900">${escapeHtml(formatMonthTitle(entry.monthKey))}</h3>
-              ${entry.live ? '<span class="history-live-label">Текущий бюджет</span>' : `<span class="text-[10px] font-semibold text-slate-400">Сохранено ${new Date(entry.savedAt).toLocaleDateString('ru-RU')}</span>`}
+              ${entry.live ? '<span class="history-live-label">Текущий бюджет</span>' : `<span class="text-[10px] font-semibold text-slate-400">${entry.editedAt ? 'Изменено' : 'Сохранено'} ${new Date(entry.editedAt || entry.savedAt).toLocaleDateString('ru-RU')}</span>`}
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div class="rounded-2xl bg-indigo-50 p-3">
@@ -1998,6 +2155,7 @@
                 <div class="font-extrabold">${formatMoney((Math.round(entry.totalIncome * 100) - Math.round(entry.totalBills * 100)) / 100)}</div>
               </div>
             </div>
+            ${!entry.live ? `<button type="button" data-edit-archive="${escapeHtml(entry.monthKey)}" class="ripple-btn w-full py-2.5 rounded-2xl bg-indigo-50 text-indigo-700 font-bold text-xs">✏️ Редактировать месяц</button>` : ''}
             ${Array.isArray(entry.extraIncomes) ? `
               <details class="text-xs">
                 <summary class="cursor-pointer font-bold text-indigo-700">Доходы: ${formatMoney(entry.totalIncome)}</summary>
@@ -2564,7 +2722,7 @@
     }
 
     function getServiceWorkerContent() {
-      return `const CACHE_NAME = 'family-budget-pwa-v10';
+      return `const CACHE_NAME = 'family-budget-pwa-v11';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', event => {
@@ -3246,6 +3404,26 @@ self.addEventListener('fetch', event => {
       });
 
       document.getElementById('historyExportCsvBtn').addEventListener('click', exportBudgetCsv);
+      document.getElementById('historyList').addEventListener('click', e => {
+        const button = e.target.closest('[data-edit-archive]');
+        if (button) openArchiveEditor(button.dataset.editArchive);
+      });
+      document.getElementById('createPastMonthBtn').addEventListener('click', () => openArchiveEditor());
+      document.getElementById('closeArchiveEditorBtn').addEventListener('click', closeArchiveEditor);
+      document.getElementById('cancelArchiveEditorBtn').addEventListener('click', closeArchiveEditor);
+      document.getElementById('archiveEditorSheet').addEventListener('click', e => {
+        if (e.target === document.getElementById('archiveEditorSheet')) closeArchiveEditor();
+      });
+      document.getElementById('archiveAddIncomeBtn').addEventListener('click', () => archiveRow('income'));
+      document.getElementById('archiveAddBillBtn').addEventListener('click', () => archiveRow('bill', {oneTime:true,paid:true}));
+      const archiveForm = document.getElementById('archiveEditorForm');
+      archiveForm.addEventListener('input', updateArchiveEditorTotals);
+      archiveForm.addEventListener('change', updateArchiveEditorTotals);
+      archiveForm.addEventListener('click', e => {
+        const remove = e.target.closest('[data-remove-archive-row]');
+        if (remove) { remove.closest('.archive-edit-row').remove(); updateArchiveEditorTotals(); }
+      });
+      archiveForm.addEventListener('submit', e => { e.preventDefault(); saveArchiveEditor(); });
       document.getElementById('resolveLocalConflictBtn').addEventListener('click', () => resolveSyncConflict('local'));
       document.getElementById('resolveRemoteConflictBtn').addEventListener('click', () => resolveSyncConflict('remote'));
 
