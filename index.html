@@ -868,10 +868,10 @@
         <div class="text-xs font-extrabold text-slate-800">Создать новый бюджет</div>
 
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" data-space-type="personal" class="space-type-btn py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold">
+          <button type="button" data-space-type="personal" class="space-type-btn py-2 px-3 rounded-xl border border-indigo-600 bg-indigo-50 text-indigo-800 text-xs font-bold">
             🙋‍♀️ Для одного человека
           </button>
-          <button type="button" data-space-type="shared" class="space-type-btn py-2 px-3 rounded-xl border border-indigo-600 bg-indigo-50 text-indigo-800 text-xs font-bold">
+          <button type="button" data-space-type="shared" class="space-type-btn py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold">
             👥 Общий (пара / группа)
           </button>
         </div>
@@ -2076,6 +2076,11 @@
 
     async function connectFirestoreSync(settings, spaceObj = state) {
       const sequence = ++cloudConnectSequence;
+      if (!navigator.onLine) {
+        cloudConnectionState = 'offline';
+        renderCloudUi();
+        return;
+      }
       try {
         if (typeof unsubscribeFirestore === 'function') {
           unsubscribeFirestore();
@@ -2217,6 +2222,10 @@
 
     function buildSpaceShareUrl(spaceObj = state) {
       try {
+        if (!cloudSettings || !cloudSettings.config) {
+          showToast('Сначала подключите Firebase, чтобы создать ссылку общего доступа.', 'error');
+          return '';
+        }
         const payload = {
           version: 2,
           space: {
@@ -2514,7 +2523,7 @@ self.addEventListener('fetch', event => {
         const id = shareBtn.dataset.spaceId;
         const target = spacesStore.spaces.find(s => s.id === id) || state;
         const link = buildSpaceShareUrl(target);
-        shareOrCopyText(link, `Ссылка на бюджет «${target.name}» скопирована`);
+        if (link) shareOrCopyText(link, `Ссылка на бюджет «${target.name}» скопирована`);
         return;
       }
 
@@ -2945,11 +2954,13 @@ service cloud.firestore {
       });
 
       document.getElementById('shareInviteLinkBtn').addEventListener('click', () => {
-        shareOrCopyText(buildSpaceShareUrl(state), 'Ссылка на бюджет скопирована');
+        const link = buildSpaceShareUrl(state);
+        if (link) shareOrCopyText(link, 'Ссылка на бюджет скопирована');
       });
 
       document.getElementById('copyInviteLinkBtn').addEventListener('click', () => {
-        copyTextFallback(buildSpaceShareUrl(state), 'Ссылка на бюджет скопирована');
+        const link = buildSpaceShareUrl(state);
+        if (link) copyTextFallback(link, 'Ссылка на бюджет скопирована');
       });
 
       // Ручной перенос кода
