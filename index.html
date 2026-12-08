@@ -687,6 +687,7 @@
             </button>
           </div>
           <p id="cloudPairSummary" class="text-xs text-emerald-800"></p>
+          <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">Ссылка-приглашение даёт полный доступ к этому бюджету. Отправляйте её только доверенным людям; для отзыва доступа создайте новый бюджет/ключ.</p>
           <div id="cloudConflictPanel" class="hidden rounded-2xl border border-amber-300 bg-amber-50 p-3 space-y-2">
             <p class="text-xs font-extrabold text-amber-950">Обнаружены параллельные изменения</p>
             <p class="text-[11px] text-amber-900">Локальная копия сохранена. Выбери, какую версию оставить в общем бюджете.</p>
@@ -2166,11 +2167,6 @@
               return;
             }
 
-            if (pendingLocalSync && lastAppliedCloudPayload !== null && data.payload !== lastAppliedCloudPayload) {
-              preserveSyncConflict(data, firestoreDocRef.id);
-              return;
-            }
-
             if (pendingLocalSync && data.payload !== JSON.stringify(state)) {
               preserveSyncConflict(data, firestoreDocRef.id);
               return;
@@ -2314,12 +2310,13 @@
           rows.push([entry.monthKey, bill.title, category, Number(bill.amount) || 0, bill.paid ? 'Да' : 'Нет']);
         }
       }
-      const csv = '\\uFEFF' + rows.map(row =>
+      const csv = String.fromCharCode(0xFEFF) + rows.map(row =>
         row.map(value => {
-          const text = String(value ?? '');
-          return /[;"\\n\\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+          const cell = String(value ?? '');
+          const mustQuote = cell.includes(';') || cell.includes('"') || cell.includes('\n') || cell.includes('\r');
+          return mustQuote ? '"' + cell.replace(/"/g, '""') + '"' : cell;
         }).join(';')
-      ).join('\\r\\n');
+      ).join(String.fromCharCode(13, 10));
       downloadFile('budget-history.csv', csv, 'text/csv;charset=utf-8');
     }
 
