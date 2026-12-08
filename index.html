@@ -33,6 +33,17 @@
       padding-bottom: calc(92px + var(--safe-bottom));
     }
 
+    #heroBalanceCard.budget-deficit {
+      background: #9f1239;
+      background-image: linear-gradient(135deg, #be123c, #9f1239, #831843);
+      color: #fff;
+    }
+
+    #heroBalanceCard.budget-deficit .text-indigo-100\/95,
+    #heroBalanceCard.budget-deficit .text-indigo-200\/80 {
+      color: #ffe4e6;
+    }
+
     .safe-top-bar {
       padding-top: calc(10px + var(--safe-top));
     }
@@ -1764,7 +1775,7 @@
       const heroCard = document.getElementById('heroBalanceCard');
       const heroBadge = document.getElementById('heroBadge');
       if (projectedLeft < 0) {
-        heroCard.className = 'rounded-[30px] p-5 sm:p-6 bg-gradient-to-br from-rose-600 via-rose-600 to-pink-700 text-white shadow-lg shadow-rose-900/15 transition-all';
+        heroCard.className = 'rounded-[30px] p-5 sm:p-6 budget-deficit text-white shadow-lg transition-all';
         heroBadge.textContent = 'Перерасход ⚠️';
       } else {
         heroCard.className = 'rounded-[30px] p-5 sm:p-6 bg-gradient-to-br from-[#5438dc] via-[#4b2fd6] to-[#6828d9] text-white shadow-lg shadow-indigo-900/15 transition-all';
