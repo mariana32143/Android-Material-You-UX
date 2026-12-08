@@ -2415,6 +2415,8 @@
           });
           if (!activeCloudSession(session)) return;
           acknowledgeCloud(session, written, payload);
+          session.joinOnly = false;
+          if (cloudSettings?.joinOnly) { cloudSettings.joinOnly = false; saveCloudSettings(cloudSettings); }
           setPendingLocalSync(JSON.stringify(state) !== payload);
           cloudConnectionState = 'connected';
           cloudErrorDetail = '';
@@ -2487,7 +2489,7 @@
         unsubscribeFirestore = dbSdk.onSnapshot(ref, { includeMetadataChanges: true }, snapshot => {
           if (!activeCloudSession(session)) return;
           if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) {
-            if (!session.ready) { cloudConnectionState = 'connecting'; renderCloudUi(); }
+            if (snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites && !syncConflictInfo) { session.ready = false; cloudConnectionState = 'connecting'; renderCloudUi(); }
             return;
           }
           try { processServerSnapshot(session, snapshot.exists() ? snapshot.data() : null); }
