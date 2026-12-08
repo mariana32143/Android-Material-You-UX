@@ -162,4 +162,41 @@ assert.equal(sandbox.state.history.length,1);
 assert.equal(vm.runInContext("canOpenBudgetMonth('2027-02',{monthKey:'2027-01',history:[{monthKey:'2027-02'}]})",ctx),false);
 assert.ok(html.includes('currentMonthSnapshot(), live: true'),'History must include the live month');
 
+
+const archiveContext = vm.createContext({
+  state:{id:'test',monthKey:'2027-02',incomeCombined:30900,bills:[{title:'rent',amount:4500,paid:false}],extraIncomes:[],history:[{monthKey:'2026-12',savedAt:1,totalIncome:64500,bills:[]}]},
+  commits:0, document:{getElementById:id=>({value:id==='archiveMonthInput'?'2027-01':'1000'})},
+  showToast:()=>{}, confirm:()=>true, closeSheet:()=>{}
+});
+vm.runInContext(financialFunctions + between('    function isBudgetMonthKey(', '    function currentMonthSnapshot(') + between('    function validPurchaseDate(', '    function parseReceiptText(') + between('    function buildEditedArchive(', '    function renderHistory(') +
+  '\nfunction commitStateChange(){commits++;}',archiveContext);
+vm.runInContext(`
+  readArchiveRows=kind=>kind==='bill'?[{title:'Покупка',amount:120.34,category:'other',paid:true,oneTime:true,purchaseDate:'2026-12-01'}]:[{title:'Подарок',amount:50.01,category:'other_income'}];
+  const originalActive = JSON.stringify({...state,history:[]});
+  archiveEditorSession={spaceId:'test',activeMonth:'2027-02',monthKey:'2026-12',creating:false,original:JSON.stringify(state.history[0])};
+  saveArchiveEditor();
+`,archiveContext);
+assert.equal(archiveContext.commits,1);
+assert.equal(archiveContext.state.history[0].totalIncome,1050.01);
+assert.equal(archiveContext.state.history[0].paidBills,120.34);
+assert.equal(archiveContext.state.history[0].savedAt,1);
+assert.ok(archiveContext.state.history[0].editedAt);
+assert.equal(vm.runInContext('JSON.stringify({...state,history:[]}) === originalActive',archiveContext),true);
+vm.runInContext("readArchiveRows=()=>[]; archiveEditorSession={spaceId:'test',activeMonth:'2027-02',monthKey:null,creating:true}; saveArchiveEditor()",archiveContext);
+assert.equal(archiveContext.commits,2);
+assert.equal(archiveContext.state.history[1].monthKey,'2027-01');
+assert.equal(vm.runInContext('JSON.stringify({...state,history:[]}) === originalActive',archiveContext),true);
+vm.runInContext("archiveEditorSession={spaceId:'test',activeMonth:'2027-02',monthKey:null,creating:true}; saveArchiveEditor()",archiveContext);
+assert.equal(archiveContext.commits,2,'Duplicate archive must not overwrite');
+vm.runInContext("archiveEditorSession={spaceId:'test',activeMonth:'2027-02',monthKey:'2026-12',creating:false,original:'stale'}; saveArchiveEditor()",archiveContext);
+assert.equal(archiveContext.commits,2,'Stale archive draft must not overwrite');
+assert.equal(vm.runInContext("canEditArchiveMonth('2027-02',state,true)",archiveContext),false);
+assert.equal(vm.runInContext("canEditArchiveMonth('2026-11',{monthKey:'2027-02',history:Array(36).fill({monthKey:'2026-12'})},true)",archiveContext),false);
+sandbox.state.history=JSON.parse(JSON.stringify(archiveContext.state.history));
+const restoredEdited=vm.runInContext('sanitizeSpace(JSON.parse(JSON.stringify(state)))',ctx);
+assert.equal(restoredEdited.history[0].totalIncome,1050.01);
+assert.equal(restoredEdited.history[0].bills[0].purchaseDate,'2026-12-01');
+assert.ok(restoredEdited.history[0].editedAt);
+assert.ok(html.includes('data-edit-archive'));
+
 console.log('App validation passed');
