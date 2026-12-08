@@ -41,6 +41,26 @@
       padding-bottom: calc(8px + var(--safe-bottom));
     }
 
+    /* Явная сетка: не зависит от того, попал ли grid-cols-4 в Tailwind bundle. */
+    .bottom-nav-inner {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      align-items: center;
+      width: 100%;
+    }
+
+    .nav-tab-btn {
+      min-width: 0;
+      width: 100%;
+    }
+
+    .nav-tab-btn .nav-label {
+      display: block;
+      max-width: 100%;
+      white-space: nowrap;
+      font-size: clamp(9px, 2.8vw, 11px);
+    }
+
     .fab-pos {
       bottom: calc(86px + var(--safe-bottom));
     }
@@ -789,9 +809,9 @@
 
   <!-- Нижняя навигация в стиле скриншота (с бейджем неоплаченных счетов и точкой облака) -->
   <nav class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/70 safe-bottom-nav">
-    <div class="max-w-xl mx-auto grid grid-cols-4 px-1 pt-1.5">
+    <div class="bottom-nav-inner max-w-xl mx-auto px-1 pt-1.5">
       <button type="button" data-tab="overview" class="nav-tab-btn flex flex-col items-center py-1 text-center">
-        <span class="nav-pill relative w-16 h-8 rounded-full flex items-center justify-center transition bg-[#e3e5ff] text-indigo-900>
+        <span class="nav-pill relative w-16 h-8 rounded-full flex items-center justify-center transition bg-[#e3e5ff] text-indigo-900">
           <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
           </svg>
