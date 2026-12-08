@@ -1,4 +1,4 @@
-const CACHE_NAME = 'family-budget-pwa-v25';
+const CACHE_NAME = 'family-budget-pwa-v26';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', event => {
