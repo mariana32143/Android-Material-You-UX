@@ -199,4 +199,37 @@ assert.equal(restoredEdited.history[0].bills[0].purchaseDate,'2026-12-01');
 assert.ok(restoredEdited.history[0].editedAt);
 assert.ok(html.includes('data-edit-archive'));
 
+
+const decideCloud = vm.runInNewContext(between('    function decideCloudSnapshot(', '    function hasMeaningfulBudgetData(') + '\ndecideCloudSnapshot');
+const cloudBaseline = {revision:4,remotePayload:'A',localPayload:'L'};
+const cloudRemote = {revision:4,payload:'A'};
+const cloudNext = {revision:5,payload:'B'};
+for (const [args, expected] of [
+  [{remote:null,baseline:null,joinOnly:false},'create'],
+  [{remote:null,baseline:null,joinOnly:true},'missing'],
+  [{remote:null,baseline:cloudBaseline},'missing'],
+  [{remote:cloudRemote,baseline:cloudBaseline,localPayload:'L'},'pull'],
+  [{remote:cloudRemote,baseline:cloudBaseline,localPayload:'edited',pending:true},'push'],
+  [{remote:cloudNext,baseline:cloudBaseline,localPayload:'edited',pending:true},'conflict'],
+  [{remote:cloudNext,baseline:cloudBaseline,localPayload:'L'},'pull'],
+  [{remote:cloudNext,meaningful:true},'conflict'],
+  [{remote:cloudNext,meaningful:false},'pull'],
+  [{remote:cloudNext,meaningful:true,equal:true},'ack'],
+  [{remote:{revision:3,payload:'A'},baseline:cloudBaseline,localPayload:'L'},'conflict'],
+  [{remote:{revision:4,payload:'X'},baseline:cloudBaseline,localPayload:'L'},'conflict'],
+  [{remote:cloudRemote,baseline:cloudBaseline,localPayload:'edited'},'push']
+]) assert.equal(decideCloud(args),expected);
+const fullRoomKey = 'a'.repeat(64);
+sandbox.state.roomCode = fullRoomKey;
+assert.equal(vm.runInContext('sanitizeSpace(state).roomCode',ctx),fullRoomKey);
+assert.ok(html.includes('snapshot.metadata.fromCache'));
+assert.ok(html.includes('snapshot.metadata.hasPendingWrites'));
+assert.ok(html.includes('spaceCloudSettingsKey'));
+assert.ok(html.includes("url.hash = 'pair='"));
+assert.ok(rules.includes('request.resource.data.revision == resource.data.revision + 1'));
+assert.ok(rules.includes('request.resource.data.serverTime == request.time'));
+const copiedRules = html.match(/const rulesText = `([\s\S]*?)`;\s*copyTextFallback\(rulesText/);
+assert.ok(copiedRules);
+assert.equal(copiedRules[1].trim(), rules.trim(), 'Rules copied in app must match repository rules');
+
 console.log('App validation passed');
