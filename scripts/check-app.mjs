@@ -43,4 +43,19 @@ assert.ok(html.includes('function archiveCurrentMonth()'), 'Monthly archive func
 assert.ok(html.includes('function resolveSyncConflict(choice)'), 'Conflict resolution is missing');
 assert.ok(html.includes('function createSecureRoomCode()'), 'Cryptographic invitation code generator is missing');
 
+
+const receiptParser = moduleScripts[0][1].match(/    function validPurchaseDate\(value\) \{[\s\S]*?(?=    let receiptOcrBusy)/);
+assert.ok(receiptParser, 'Receipt parser not found');
+const parseReceiptText = vm.runInNewContext(receiptParser[0] + '\nparseReceiptText');
+assert.equal(parseReceiptText('АТБ\n08.12.2026\nСУМА 424,40\nПДВ 70,73\nГОТІВКА 500,00\nРЕШТА 75,60').amount, 424.4);
+assert.equal(parseReceiptText('ТОВ Тест\nВСЬОГО\n1 234.56').amount, 1234.56);
+assert.equal(parseReceiptText('ПДВ 20,00\nЗнижка 15,00\nГотівка 100,00').amount, null);
+assert.equal(parseReceiptText('СУМА 100,00\nРАЗОМ 200,00').amount, null);
+assert.equal(parseReceiptText('СУМА 100,00\nРАЗОМ 100,00').amount, 100);
+assert.equal(parseReceiptText('АТБ\n08.12.2026\nСУМА 424,40').purchaseDate, '2026-12-08');
+assert.equal(parseReceiptText('АТБ\n31.02.2026\nСУМА 424,40').purchaseDate, '');
+assert.equal(parseReceiptText('АТБ\nСУМА 424,40').category, 'food');
+assert.ok(html.includes('state.bills.filter(b => !b.oneTime).map'), 'One-time expenses must not roll into the next month');
+assert.ok(html.includes('oneTime: bill.oneTime === true'), 'One-time expense type must be archived');
+
 console.log('App validation passed');
