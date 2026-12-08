@@ -1252,6 +1252,46 @@
       }
     }
 
+    function cloudBaselineStorageKey(spaceId = state.id) {
+      return `couple_budget_cloud_baseline_v1_${spaceId}`;
+    }
+
+    function loadCloudBaseline(spaceId = state.id) {
+      try { return localStorage.getItem(cloudBaselineStorageKey(spaceId)) === '1'; }
+      catch (_) { return false; }
+    }
+
+    function saveCloudBaseline(spaceId = state.id) {
+      try { localStorage.setItem(cloudBaselineStorageKey(spaceId), '1'); }
+      catch (_) {}
+    }
+
+    function hasMeaningfulBudgetData(budget) {
+      if (!budget) return false;
+      return (Number(budget.incomePartner1) || 0) > 0
+        || (Number(budget.incomePartner2) || 0) > 0
+        || (Number(budget.incomeCombined) || 0) > 0
+        || (budget.extraIncomes || []).length > 0
+        || (budget.history || []).length > 0
+        || (budget.bills || []).some(bill => (Number(bill.amount) || 0) > 0 || bill.paid);
+    }
+
+    function sameFinancialState(left, right) {
+      const projection = budget => ({
+        monthKey: budget.monthKey,
+        incomeMode: budget.incomeMode,
+        partner1Name: budget.partner1Name,
+        partner2Name: budget.partner2Name,
+        incomePartner1: Number(budget.incomePartner1) || 0,
+        incomePartner2: Number(budget.incomePartner2) || 0,
+        incomeCombined: Number(budget.incomeCombined) || 0,
+        extraIncomes: budget.extraIncomes || [],
+        bills: budget.bills || [],
+        history: budget.history || []
+      });
+      return JSON.stringify(projection(left)) === JSON.stringify(projection(right));
+    }
+
     function saveSpacesStore() {
       try {
         const idx = spacesStore.spaces.findIndex(s => s.id === state.id);
@@ -2054,6 +2094,7 @@
             lastCloudRevision += 1;
             lastCloudUpdateMs = Date.now();
             lastAppliedCloudPayload = payload;
+            saveCloudBaseline(state.id);
             setPendingLocalSync(false);
           }
         } catch (err) {
@@ -2125,6 +2166,7 @@
         }
 
         firestoreDocRef = resolvedRoom.ref;
+        let cloudBaselineEstablished = loadCloudBaseline(state.id);
         lastCloudUpdateMs = 0;
         lastCloudRevision = 0;
         lastAppliedCloudPayload = null;
@@ -2184,6 +2226,11 @@
               return;
             }
 
+            if (!pendingLocalSync && !cloudBaselineEstablished && hasMeaningfulBudgetData(state) && !sameFinancialState(state, remoteState)) {
+              preserveSyncConflict(data, firestoreDocRef.id);
+              return;
+            }
+
             if (!pendingLocalSync && data.payload !== lastAppliedCloudPayload) {
               isApplyingRemoteState = true;
               state = { ...remoteState, id: state.id };
@@ -2194,6 +2241,8 @@
 
             lastAppliedCloudPayload = data.payload;
             lastCloudRevision = Math.max(lastCloudRevision, remoteRevision);
+            cloudBaselineEstablished = true;
+            saveCloudBaseline(state.id);
             setPendingLocalSync(false);
             cloudConnectionState = 'connected';
             renderAll();
@@ -2279,7 +2328,6 @@
             saveCloudSettings(cloudSettings);
             document.getElementById('partnerSecretInput').value = roomCode;
             document.getElementById('firebaseConfigInput').value = JSON.stringify(parsed.config, null, 2);
-            connectFirestoreSync(cloudSettings, state);
           }
           showToast(`Открыт бюджет «${state.name}» 🎉`, 'success');
         } else if (parsed.s && parsed.c && parsed.c.projectId) {
@@ -2292,8 +2340,7 @@
           saveSpacesStore();
           document.getElementById('partnerSecretInput').value = cloudSettings.secret;
           document.getElementById('firebaseConfigInput').value = JSON.stringify(cloudSettings.config, null, 2);
-          connectFirestoreSync(cloudSettings, state);
-          showToast('Подключено по ссылке-приглашению! 🎉', 'success');
+          showToast('Ссылка распознана. Подключаем бюджет…', 'info');
         }
       } catch (_) {}
     }
@@ -2991,10 +3038,7 @@ service cloud.firestore {
           const parsed = JSON.parse(jsonStr);
           state = sanitizeSpace(parsed, state.id, parsed.name || state.name, parsed.icon || state.icon, parsed.type || state.type, state.roomCode);
           state.updatedAt = Date.now();
-          saveSpacesStore();
-          renderAll();
-          checkCalendarMonthChange();
-          scheduleCloudPush('import');
+          commitStateChange('импорт бюджета');
           closeSheet(importSheet);
           showToast('Код бюджета применён!', 'success');
         } catch (_) {
