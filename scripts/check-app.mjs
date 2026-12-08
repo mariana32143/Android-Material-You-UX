@@ -33,7 +33,7 @@ const staticIds = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match
 const referencedIds = new Set([...moduleScripts[0][1].matchAll(/getElementById\(["']([^"']+)["']\)/g)].map(match => match[1]));
 
 assert.ok(html.includes('.bottom-nav-inner'), 'Bottom navigation layout styles are missing');
-assert.ok(html.includes('grid-template-columns: repeat(4, minmax(0, 1fr))'), 'Bottom navigation must use four horizontal columns');
+assert.ok(html.includes('grid-template-columns: repeat(5, minmax(0, 1fr))'), 'Bottom navigation must use five horizontal columns');
 assert.ok(html.includes('class="bottom-nav-inner max-w-xl mx-auto px-1 pt-1.5"'), 'Bottom navigation container class is missing');
 assert.ok(!html.includes('text-indigo-900>\n          <svg'), 'Malformed first navigation pill class attribute found');
 const missingIds = [...referencedIds].filter(id => !staticIds.has(id));
@@ -258,5 +258,24 @@ assert.equal(copy.bills.length,3);
 assert.equal(copy.history.length,1);
 assert.equal(vm.runInContext("Boolean(validateBackupDocument({format:'bad'}))",ctx),false);
 assert.ok(html.includes('categoryLimits: budget.categoryLimits || {}, goals: budget.goals || []'));
+
+
+const staticMarkup = html.split(/<script\s+type=["']module["']/i)[0];
+const actualIds = [...staticMarkup.matchAll(/\s+id=["']([^"']+)["']/g)].map(x=>x[1]);
+assert.equal(new Set(actualIds).size,actualIds.length,'Static HTML IDs must be unique');
+const overviewMarkup = staticMarkup.slice(staticMarkup.indexOf('id="tab-overview"'),staticMarkup.indexOf('id="tab-bills"'));
+assert.ok(overviewMarkup.indexOf('id="heroBalanceCard"') < overviewMarkup.indexOf('id="incomeSectionTitle"'));
+assert.ok(overviewMarkup.indexOf('id="incomeSectionTitle"') < overviewMarkup.indexOf('id="paidProgressLabel"'));
+assert.ok(!overviewMarkup.includes('id="savingsGoalList"'));
+assert.ok(!overviewMarkup.includes('id="expenseDonut"'));
+const statsMarkup = staticMarkup.slice(staticMarkup.indexOf('id="tab-statistics"'),staticMarkup.indexOf('id="tab-goals"'));
+assert.ok(statsMarkup.includes('id="expenseDonut"') && statsMarkup.includes('id="monthlyStatistics"') && statsMarkup.includes('id="categoryLimitList"'));
+const goalsMarkup = staticMarkup.slice(staticMarkup.indexOf('id="tab-goals"'),staticMarkup.indexOf('id="tab-cloud"'));
+assert.ok(goalsMarkup.includes('id="savingsGoalList"'));
+const navMarkup = staticMarkup.match(/<nav\b[\s\S]*?<\/nav>/)[0];
+assert.deepEqual([...navMarkup.matchAll(/data-tab="([^"]+)"/g)].map(x=>x[1]),['overview','bills','history','statistics','goals']);
+assert.ok(html.includes('id="openSettingsTabBtn"'));
+assert.ok(html.includes('html[data-theme="dark"] [class*="bg-[#f8f9fd]"]'));
+assert.ok(html.includes('html[data-theme="dark"] #splitIncomeInputs input'));
 
 console.log('App validation passed');
