@@ -723,7 +723,7 @@
       <!-- Ручной перенос кода вручную -->
       <div class="bg-white rounded-[28px] p-4 sm:p-5 border border-slate-200/70 shadow-xs space-y-3">
         <h2 class="text-sm font-extrabold text-slate-900">🔁 Ручной перенос кода через мессенджер</h2>
-        <p class="text-xs text-slate-500">Если нужно быстро переслать текущее состояние бюджета текстом без облака</p>
+        <p class="text-xs text-slate-500">Переносит полную копию бюджета, включая доходы, расходы и историю. Отправляйте код только доверенному человеку.</p>
         <div class="grid grid-cols-2 gap-2">
           <button type="button" id="shareCodeBtn" class="ripple-btn py-2.5 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">
             📤 Отправить код
@@ -1273,7 +1273,11 @@
         || (Number(budget.incomeCombined) || 0) > 0
         || (budget.extraIncomes || []).length > 0
         || (budget.history || []).length > 0
-        || (budget.bills || []).some(bill => (Number(bill.amount) || 0) > 0 || bill.paid);
+        || (budget.bills || []).length !== DEFAULT_BILLS.length
+        || (budget.bills || []).some(bill => {
+          const defaults = DEFAULT_BILLS.find(item => item.id === bill.id);
+          return (Number(bill.amount) || 0) > 0 || bill.paid || !defaults || bill.title !== defaults.title || bill.category !== defaults.category;
+        });
     }
 
     function sameFinancialState(left, right) {
@@ -2447,7 +2451,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(key => key.startsWith('family-budget-pwa-') && key !== CACHE_NAME).map(key => caches.delete(key)))
+      Promise.all(keys.filter(key => (key.startsWith('family-budget-pwa-') || key === 'nash-budget-cloud-pwa-v5') && key !== CACHE_NAME).map(key => caches.delete(key)))
     ).then(() => self.clients.claim())
   );
 });
