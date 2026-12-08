@@ -2520,7 +2520,7 @@ self.addEventListener('fetch', event => {
         const id = delBtn.dataset.spaceId;
         if (spacesStore.spaces.length <= 1) return;
         const candidate = spacesStore.spaces.find(space => space.id === id);
-        if (!window.confirm(\`Удалить бюджет «\${candidate ? candidate.name : ''}» с этого устройства? Облачные данные автоматически не удаляются.\`)) return;
+        if (!window.confirm('Удалить бюджет «' + (candidate ? candidate.name : '') + '» с этого устройства? Облачные данные автоматически не удаляются.')) return;
         spacesStore.spaces = spacesStore.spaces.filter(s => s.id !== id);
         if (state.id === id) {
           state = spacesStore.spaces[0];
