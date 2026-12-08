@@ -3399,13 +3399,19 @@ service cloud.firestore {
           && request.resource.data.reason is string
           && request.resource.data.updatedAtMs is int
           && request.resource.data.revision is int
-          && request.resource.data.revision > 0;
+          && request.resource.data.revision > 0
+          && request.resource.data.serverTime == request.time;
       }
-      allow get: if request.auth != null && roomId.matches('room_[a-f0-9]{64}');
+      function validRoom() {
+        return request.auth != null && roomId.matches('room_[a-f0-9]{64}');
+      }
+      // Bearer-link access: the unguessable document ID is not individual membership.
+      allow get: if validRoom();
       allow list: if false;
-      allow create, update: if request.auth != null
-        && roomId.matches('room_[a-f0-9]{64}')
-        && validBudget();
+      allow create: if validRoom() && validBudget() && request.resource.data.revision == 1;
+      allow update: if validRoom() && validBudget()
+        && resource.data.revision is int
+        && request.resource.data.revision == resource.data.revision + 1;
       allow delete: if false;
     }
   }
