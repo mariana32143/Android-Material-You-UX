@@ -98,7 +98,7 @@ const ctx = vm.createContext(sandbox);
 vm.runInContext('function getCurrentMonthKey(){return nowMonth;} function commitStateChange(){commits++;} function createSecureRoomCode(){return "test";} function createDefaultSpace(){return {id:"test",name:"Test",icon:"x",type:"personal",roomCode:"test",monthKey:"2026-12",partner1Name:"A",partner2Name:"B",bills:[]};}\n' +
   financialFunctions + between('    function validPurchaseDate(', '    function parseReceiptText(') +
   between('    function sanitizeSpace(', '    function loadSpacesStore(') +
-  between('    function archiveCurrentMonth(', '    function commitStateChange('), ctx);
+  between('    function isBudgetMonthKey(', '    function commitStateChange('), ctx);
 vm.runInContext('performNewMonthReset({resetExtra:true,resetBase:false})',ctx);
 assert.equal(sandbox.state.monthKey,'2026-12');
 assert.equal(sandbox.state.bills.length,1);
@@ -128,5 +128,38 @@ assert.equal(sandbox.state.monthKey,'2026-11','Cancel must preserve month');
 assert.equal(sandbox.state.bills.length,2);
 assert.equal(sandbox.state.history.length,0);
 assert.equal(sandbox.commits,1);
+
+
+sandbox.state=JSON.parse(JSON.stringify(initialState));
+sandbox.state.monthKey='2026-12';
+sandbox.nowMonth='2026-12';
+sandbox.confirm=()=>true;
+assert.equal(vm.runInContext("nextBudgetMonth('2026-12')",ctx),'2027-01');
+assert.equal(vm.runInContext("nextBudgetMonth('2027-01')",ctx),'2027-02');
+assert.equal(vm.runInContext("canOpenBudgetMonth('2027-13',state)",ctx),false);
+assert.equal(vm.runInContext("canOpenBudgetMonth('2026-12',state)",ctx),false);
+const before = vm.runInContext('currentMonthSnapshot()',ctx);
+assert.equal(before.paidBills,624.4);
+sandbox.state.bills[0].paid=false;
+const live = vm.runInContext('currentMonthSnapshot()',ctx);
+assert.equal(live.paidBills,424.4);
+assert.equal(live.unpaidBills,200);
+assert.equal(sandbox.state.history.length,0,'Live snapshot must not write history');
+sandbox.confirm=()=>false;
+assert.equal(vm.runInContext("performNewMonthReset({targetMonth:'2027-01'})",ctx),false);
+assert.equal(sandbox.state.monthKey,'2026-12');
+assert.equal(sandbox.state.history.length,0);
+sandbox.confirm=()=>true;
+assert.equal(vm.runInContext("performNewMonthReset({targetMonth:'2027-01'})",ctx),true);
+assert.equal(sandbox.state.monthKey,'2027-01');
+assert.equal(sandbox.state.history[0].monthKey,'2026-12');
+assert.equal(sandbox.state.history[0].paidBills,424.4);
+assert.equal(sandbox.state.bills.length,1);
+assert.equal(sandbox.state.bills[0].paid,false);
+assert.equal(vm.runInContext("performNewMonthReset({targetMonth:'2026-12'})",ctx),false);
+assert.equal(vm.runInContext("performNewMonthReset({targetMonth:'2027-01'})",ctx),false);
+assert.equal(sandbox.state.history.length,1);
+assert.equal(vm.runInContext("canOpenBudgetMonth('2027-02',{monthKey:'2027-01',history:[{monthKey:'2027-02'}]})",ctx),false);
+assert.ok(html.includes('currentMonthSnapshot(), live: true'),'History must include the live month');
 
 console.log('App validation passed');
