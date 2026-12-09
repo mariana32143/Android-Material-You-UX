@@ -1,0 +1,491 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+
+const html = fs.readFileSync('index.html', 'utf8');
+const sw = fs.readFileSync('sw.js', 'utf8');
+const manifestText = fs.readFileSync('manifest.json', 'utf8');
+const manifest = JSON.parse(manifestText);
+const rules = fs.readFileSync('firestore.rules', 'utf8');
+
+const moduleScripts = [...html.matchAll(/<script\s+type=["']module["']\s*>([\s\S]*?)<\/script>/gi)];
+assert.equal(moduleScripts.length, 1, 'Expected exactly one app module script');
+new vm.Script(moduleScripts[0][1], { filename: 'index.html:inline-module.js' });
+new vm.Script(sw, { filename: 'sw.js' });
+
+assert.ok(manifest.name, 'Manifest name is required');
+assert.ok(manifest.short_name, 'Manifest short_name is required');
+assert.ok(Array.isArray(manifest.icons) && manifest.icons.length > 0, 'Manifest icons are required');
+for (const icon of manifest.icons) {
+  assert.ok(fs.existsSync(icon.src.replace(/^\.\//, '')), `Missing manifest icon: ${icon.src}`);
+}
+
+assert.ok(!html.includes('allow read, write: if true'), 'Unsafe Firestore rules found');
+assert.ok(!html.includes('bard-frontend.firebaseapp.com'), 'Temporary host Firebase config found');
+assert.ok(!html.includes('__initial_auth_token'), 'Temporary host token injection found');
+assert.ok(!html.includes('snapshot: spaceObj'), 'Financial snapshot found in invitation payload');
+assert.ok(!rules.includes('allow read, write: if true'), 'Unsafe Firestore rules found');
+assert.ok(rules.includes('allow list: if false'), 'Firestore collection listing must be disabled');
+assert.ok(rules.includes('request.auth != null'), 'Firestore reads/writes must require authentication');
+assert.ok(rules.includes('room_[a-f0-9]{64}'), 'Firestore rule must restrict access to hashed room IDs');
+
+const staticIds = new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]));
+const referencedIds = new Set([...moduleScripts[0][1].matchAll(/getElementById\(["']([^"']+)["']\)/g)].map(match => match[1]));
+
+assert.ok(html.includes('.bottom-nav-inner'), 'Bottom navigation layout styles are missing');
+assert.ok(html.includes('grid-template-columns: repeat(5, minmax(0, 1fr))'), 'Bottom navigation must use five horizontal columns');
+assert.ok(html.includes('class="bottom-nav-inner max-w-xl mx-auto px-1 pt-1.5"'), 'Bottom navigation container class is missing');
+assert.ok(!html.includes('text-indigo-900>\n          <svg'), 'Malformed first navigation pill class attribute found');
+const missingIds = [...referencedIds].filter(id => !staticIds.has(id));
+assert.deepEqual(missingIds, [], `Missing static DOM ids: ${missingIds.join(', ')}`);
+
+assert.ok(html.includes('function archiveCurrentMonth()'), 'Monthly archive function is missing');
+assert.ok(html.includes('function resolveSyncConflict(choice)'), 'Conflict resolution is missing');
+assert.ok(html.includes('function createSecureRoomCode()'), 'Cryptographic invitation code generator is missing');
+
+
+const receiptParser = moduleScripts[0][1].match(/    function validPurchaseDate\(value\) \{[\s\S]*?(?=    let receiptOcrBusy)/);
+assert.ok(receiptParser, 'Receipt parser not found');
+const parseReceiptText = vm.runInNewContext(receiptParser[0] + '\nparseReceiptText');
+assert.equal(parseReceiptText('АТБ\n08.12.2026\nСУМА 424,40\nПДВ 70,73\nГОТІВКА 500,00\nРЕШТА 75,60').amount, 424.4);
+assert.equal(parseReceiptText('ТОВ Тест\nВСЬОГО\n1 234.56').amount, 1234.56);
+assert.equal(parseReceiptText('ПДВ 20,00\nЗнижка 15,00\nГотівка 100,00').amount, null);
+assert.equal(parseReceiptText('СУМА 100,00\nРАЗОМ 200,00').amount, null);
+assert.equal(parseReceiptText('СУМА 100,00\nРАЗОМ 100,00').amount, 100);
+assert.equal(parseReceiptText('АТБ\n08.12.2026\nСУМА 424,40').purchaseDate, '2026-12-08');
+assert.equal(parseReceiptText('АТБ\n31.02.2026\nСУМА 424,40').purchaseDate, '');
+assert.equal(parseReceiptText('АТБ\nСУМА 424,40').category, 'food');
+assert.ok(html.includes('state.bills.filter(b => !b.oneTime).map'), 'One-time expenses must not roll into the next month');
+assert.ok(html.includes('oneTime: bill.oneTime === true'), 'One-time expense type must be archived');
+
+
+const moduleCode = moduleScripts[0][1];
+function between(start, end) {
+  const first = moduleCode.indexOf(start);
+  const last = moduleCode.indexOf(end, first);
+  assert.ok(first >= 0 && last > first, 'Missing function block: ' + start);
+  return moduleCode.slice(first, last);
+}
+const financialFunctions = between('    function moneyCents(', '    function openSheet(');
+const financialContext = vm.createContext({});
+vm.runInContext(financialFunctions, financialContext);
+const totals = vm.runInContext('budgetTotals', financialContext);
+const cases = [
+  [{type:'personal', incomeCombined:31500, bills:[{amount:32000,paid:true},{amount:4500,paid:false}]}, {totalIncome:31500,totalBills:36500,cashOnHand:-500,projectedLeft:-5000,unpaidBills:4500}],
+  [{incomeMode:'split',incomePartner1:0.1,incomePartner2:0.2,bills:[{amount:0.3,paid:true}]}, {totalIncome:0.3,cashOnHand:0,projectedLeft:0}],
+  [{incomeMode:'combined',incomeCombined:100,extraIncomes:[{amount:20.15}],bills:[{amount:5.55,paid:true},{amount:4.45}]}, {totalIncome:120.15,totalBills:10,unpaidBills:4.45,cashOnHand:114.6,projectedLeft:110.15}],
+  [{incomeMode:'combined',incomeCombined:Infinity,bills:[{amount:-100,paid:true}]}, {totalIncome:0,totalBills:0}],
+  [{incomeMode:'split',incomePartner1:1000,incomePartner2:2500,incomeCombined:9999,extraIncomes:[{amount:25.99}],bills:[]}, {totalIncome:3525.99,totalBills:0}],
+  [{type:'personal',incomeMode:'split',incomeCombined:200,incomePartner1:9999,bills:[{amount:200,paid:true}]}, {totalIncome:200,cashOnHand:0,projectedLeft:0}]
+];
+for (const [budget, expected] of cases) {
+  const actual = totals(budget);
+  for (const [key, value] of Object.entries(expected)) assert.equal(actual[key], value, key);
+}
+
+const initialState = {
+  id:'test', name:'Test', icon:'x', type:'personal', incomeMode:'combined', monthKey:'2026-11',
+  incomePartner1:0,incomePartner2:0,incomeCombined:1000,
+  extraIncomes:[{title:'Подарок',amount:123.45,category:'other_income'}],
+  bills:[{id:'regular',title:'Интернет',amount:200,category:'other',paid:true},{id:'receipt',title:'АТБ',amount:424.4,category:'food',paid:true,oneTime:true,purchaseDate:'2026-11-30'}],
+  history:[]
+};
+const sandbox = { state:JSON.parse(JSON.stringify(initialState)), nowMonth:'2026-12', commits:0,
+  CATEGORIES:[{id:'other'},{id:'food'}], EXTRA_INCOME_CATEGORIES:[{id:'other_income'}],
+  confirm:()=>true, showToast:()=>{}, haptic:()=>{}, formatMoney:String, formatMonthTitle:String
+};
+const ctx = vm.createContext(sandbox);
+vm.runInContext('function getCurrentMonthKey(){return nowMonth;} function commitStateChange(){commits++;} function createSecureRoomCode(){return "test";} function createDefaultSpace(){return {id:"test",name:"Test",icon:"x",type:"personal",roomCode:"test",monthKey:"2026-12",partner1Name:"A",partner2Name:"B",bills:[]};}\n' +
+  financialFunctions + between('    function normalizeCategoryLimits(', '    function renderCategoryLimits(') + between('    function validPurchaseDate(', '    function parseReceiptText(') +
+  between('    function sanitizeSpace(', '    function loadSpacesStore(') +
+  between('    function isBudgetMonthKey(', '    function commitStateChange('), ctx);
+vm.runInContext('performNewMonthReset({resetExtra:true,resetBase:false})',ctx);
+assert.equal(sandbox.state.monthKey,'2026-12');
+assert.equal(sandbox.state.bills.length,1);
+assert.equal(sandbox.state.bills[0].id,'regular');
+assert.equal(sandbox.state.bills[0].paid,false);
+assert.equal(sandbox.state.extraIncomes.length,0);
+assert.equal(sandbox.state.incomeCombined,1000);
+assert.equal(sandbox.state.history[0].totalIncome,1123.45);
+assert.equal(sandbox.state.history[0].paidBills,624.4);
+assert.equal(sandbox.state.history[0].extraIncomes[0].amount,123.45);
+assert.equal(sandbox.state.history[0].bills[1].oneTime,true);
+const restored = vm.runInContext('sanitizeSpace(JSON.parse(JSON.stringify(state)))',ctx);
+assert.equal(restored.history.length,1);
+assert.equal(restored.history[0].extraIncomes[0].amount,123.45);
+assert.equal(restored.history[0].bills[1].purchaseDate,'2026-11-30');
+vm.runInContext('performNewMonthReset()',ctx);
+assert.equal(sandbox.commits,1,'Cannot reset same month');
+sandbox.nowMonth='2026-10';
+vm.runInContext('performNewMonthReset()',ctx);
+assert.equal(sandbox.commits,1,'Cannot roll back to earlier month');
+sandbox.state=JSON.parse(JSON.stringify(initialState));
+sandbox.state.bills[1].paid=false;
+sandbox.nowMonth='2026-12';
+sandbox.confirm=()=>false;
+vm.runInContext('performNewMonthReset()',ctx);
+assert.equal(sandbox.state.monthKey,'2026-11','Cancel must preserve month');
+assert.equal(sandbox.state.bills.length,2);
+assert.equal(sandbox.state.history.length,0);
+assert.equal(sandbox.commits,1);
+
+
+sandbox.state=JSON.parse(JSON.stringify(initialState));
+sandbox.state.monthKey='2026-12';
+sandbox.nowMonth='2026-12';
+sandbox.confirm=()=>true;
+assert.equal(vm.runInContext("nextBudgetMonth('2026-12')",ctx),'2027-01');
+assert.equal(vm.runInContext("nextBudgetMonth('2027-01')",ctx),'2027-02');
+assert.equal(vm.runInContext("canOpenBudgetMonth('2027-13',state)",ctx),false);
+assert.equal(vm.runInContext("canOpenBudgetMonth('2026-12',state)",ctx),false);
+const before = vm.runInContext('currentMonthSnapshot()',ctx);
+assert.equal(before.paidBills,624.4);
+sandbox.state.bills[0].paid=false;
+const live = vm.runInContext('currentMonthSnapshot()',ctx);
+assert.equal(live.paidBills,424.4);
+assert.equal(live.unpaidBills,200);
+assert.equal(sandbox.state.history.length,0,'Live snapshot must not write history');
+sandbox.confirm=()=>false;
+assert.equal(vm.runInContext("performNewMonthReset({targetMonth:'2027-01'})",ctx),false);
+assert.equal(sandbox.state.monthKey,'2026-12');
+assert.equal(sandbox.state.history.length,0);
+sandbox.confirm=()=>true;
+assert.equal(vm.runInContext("performNewMonthReset({targetMonth:'2027-01'})",ctx),true);
+assert.equal(sandbox.state.monthKey,'2027-01');
+assert.equal(sandbox.state.history[0].monthKey,'2026-12');
+assert.equal(sandbox.state.history[0].paidBills,424.4);
+assert.equal(sandbox.state.bills.length,1);
+assert.equal(sandbox.state.bills[0].paid,false);
+assert.equal(vm.runInContext("performNewMonthReset({targetMonth:'2026-12'})",ctx),false);
+assert.equal(vm.runInContext("performNewMonthReset({targetMonth:'2027-01'})",ctx),false);
+assert.equal(sandbox.state.history.length,1);
+assert.equal(vm.runInContext("canOpenBudgetMonth('2027-02',{monthKey:'2027-01',history:[{monthKey:'2027-02'}]})",ctx),false);
+assert.ok(html.includes('currentMonthSnapshot(), live: true'),'History must include the live month');
+
+
+const archiveContext = vm.createContext({
+  state:{id:'test',monthKey:'2027-02',incomeCombined:30900,bills:[{title:'rent',amount:4500,paid:false}],extraIncomes:[],history:[{monthKey:'2026-12',savedAt:1,totalIncome:64500,bills:[]}]},
+  commits:0, document:{getElementById:id=>({value:id==='archiveMonthInput'?'2027-01':'1000'})},
+  showToast:()=>{}, confirm:()=>true, closeSheet:()=>{}
+});
+vm.runInContext(financialFunctions + between('    function isBudgetMonthKey(', '    function currentMonthSnapshot(') + between('    function validPurchaseDate(', '    function parseReceiptText(') + between('    function buildEditedArchive(', '    function renderHistory(') +
+  '\nfunction commitStateChange(){commits++;}',archiveContext);
+vm.runInContext(`
+  readArchiveRows=kind=>kind==='bill'?[{title:'Покупка',amount:120.34,category:'other',paid:true,oneTime:true,purchaseDate:'2026-12-01'}]:[{title:'Подарок',amount:50.01,category:'other_income'}];
+  const originalActive = JSON.stringify({...state,history:[]});
+  archiveEditorSession={spaceId:'test',activeMonth:'2027-02',monthKey:'2026-12',creating:false,original:JSON.stringify(state.history[0])};
+  saveArchiveEditor();
+`,archiveContext);
+assert.equal(archiveContext.commits,1);
+assert.equal(archiveContext.state.history[0].totalIncome,1050.01);
+assert.equal(archiveContext.state.history[0].paidBills,120.34);
+assert.equal(archiveContext.state.history[0].savedAt,1);
+assert.ok(archiveContext.state.history[0].editedAt);
+assert.equal(vm.runInContext('JSON.stringify({...state,history:[]}) === originalActive',archiveContext),true);
+vm.runInContext("readArchiveRows=()=>[]; archiveEditorSession={spaceId:'test',activeMonth:'2027-02',monthKey:null,creating:true}; saveArchiveEditor()",archiveContext);
+assert.equal(archiveContext.commits,2);
+assert.equal(archiveContext.state.history[1].monthKey,'2027-01');
+assert.equal(vm.runInContext('JSON.stringify({...state,history:[]}) === originalActive',archiveContext),true);
+vm.runInContext("archiveEditorSession={spaceId:'test',activeMonth:'2027-02',monthKey:null,creating:true}; saveArchiveEditor()",archiveContext);
+assert.equal(archiveContext.commits,2,'Duplicate archive must not overwrite');
+vm.runInContext("archiveEditorSession={spaceId:'test',activeMonth:'2027-02',monthKey:'2026-12',creating:false,original:'stale'}; saveArchiveEditor()",archiveContext);
+assert.equal(archiveContext.commits,2,'Stale archive draft must not overwrite');
+assert.equal(vm.runInContext("canEditArchiveMonth('2027-02',state,true)",archiveContext),false);
+assert.equal(vm.runInContext("canEditArchiveMonth('2026-11',{monthKey:'2027-02',history:Array(36).fill({monthKey:'2026-12'})},true)",archiveContext),false);
+sandbox.state.history=JSON.parse(JSON.stringify(archiveContext.state.history));
+const restoredEdited=vm.runInContext('sanitizeSpace(JSON.parse(JSON.stringify(state)))',ctx);
+assert.equal(restoredEdited.history[0].totalIncome,1050.01);
+assert.equal(restoredEdited.history[0].bills[0].purchaseDate,'2026-12-01');
+assert.ok(restoredEdited.history[0].editedAt);
+assert.ok(html.includes('data-edit-archive'));
+
+
+const decideCloud = vm.runInNewContext(between('    function decideCloudSnapshot(', '    function hasMeaningfulBudgetData(') + '\ndecideCloudSnapshot');
+const cloudBaseline = {revision:4,remotePayload:'A',localPayload:'L'};
+const cloudRemote = {revision:4,payload:'A'};
+const cloudNext = {revision:5,payload:'B'};
+for (const [args, expected] of [
+  [{remote:null,baseline:null,joinOnly:false},'create'],
+  [{remote:null,baseline:null,joinOnly:true},'missing'],
+  [{remote:null,baseline:cloudBaseline},'missing'],
+  [{remote:cloudRemote,baseline:cloudBaseline,localPayload:'L'},'pull'],
+  [{remote:cloudRemote,baseline:cloudBaseline,localPayload:'edited',pending:true},'push'],
+  [{remote:cloudNext,baseline:cloudBaseline,localPayload:'edited',pending:true},'conflict'],
+  [{remote:cloudNext,baseline:cloudBaseline,localPayload:'L'},'pull'],
+  [{remote:cloudNext,meaningful:true},'conflict'],
+  [{remote:cloudNext,meaningful:false},'pull'],
+  [{remote:cloudNext,meaningful:true,equal:true},'ack'],
+  [{remote:{revision:3,payload:'A'},baseline:cloudBaseline,localPayload:'L'},'conflict'],
+  [{remote:{revision:4,payload:'X'},baseline:cloudBaseline,localPayload:'L'},'conflict'],
+  [{remote:cloudRemote,baseline:cloudBaseline,localPayload:'edited'},'push']
+]) assert.equal(decideCloud(args),expected);
+const fullRoomKey = 'a'.repeat(64);
+sandbox.state.roomCode = fullRoomKey;
+assert.equal(vm.runInContext('sanitizeSpace(state).roomCode',ctx),fullRoomKey);
+assert.ok(html.includes('snapshot.metadata.fromCache'));
+assert.ok(html.includes('snapshot.metadata.hasPendingWrites'));
+assert.ok(html.includes('spaceCloudSettingsKey'));
+assert.ok(html.includes("url.hash = 'pair='"));
+assert.ok(rules.includes('request.resource.data.revision == resource.data.revision + 1'));
+assert.ok(rules.includes('request.resource.data.serverTime == request.time'));
+const copiedRules = html.match(/const rulesText = `([\s\S]*?)`;\s*copyTextFallback\(rulesText/);
+assert.ok(copiedRules);
+assert.equal(copiedRules[1].trim(), rules.trim(), 'Rules copied in app must match repository rules');
+
+
+const featureContext = vm.createContext({CATEGORIES:[{id:'food'},{id:'other'}],EXTRA_INCOME_CATEGORIES:[{id:'other_income'}]});
+vm.runInContext(financialFunctions + between('    function selectExpenses(', '    function renderCategoryBreakdown('), featureContext);
+const sampleBills = [{id:'a',title:'АТБ',category:'food',paid:true,oneTime:true,amount:120.5,purchaseDate:'2026-12-01'},{id:'b',title:'Продукты',category:'food',paid:false,amount:90},{id:'c',title:'Такси',category:'other',paid:true,amount:80}];
+const sampleBudget = {...initialState,monthKey:'2026-12',extraIncomes:[],bills:sampleBills,categoryLimits:{food:100},goals:[{id:'g',title:'Отпуск',target:10000,saved:2500.55}],history:[{monthKey:'2026-11',totalIncome:200,totalBills:100,paidBills:99.99}]};
+featureContext.budget=sampleBudget;
+assert.equal(vm.runInContext("selectExpenses(budget.bills,{type:'oneTime',status:'paid',query:'атб'})[0].id",featureContext),'a');
+assert.equal(vm.runInContext("selectExpenses(budget.bills,{sort:'amountAsc'})[0].id",featureContext),'c');
+assert.equal(vm.runInContext("selectExpenses(budget.bills,{sort:'dateDesc'})[0].id",featureContext),'a');
+assert.equal(sampleBills[0].id,'a');
+assert.equal(vm.runInContext("categoryLimitStats(budget,'food').left",featureContext),-20.5);
+assert.equal(vm.runInContext("categoryLimitStats(budget,'food').planned",featureContext),210.5);
+assert.equal(vm.runInContext("monthlyStatistics(budget)[0].balance",featureContext),100.01);
+assert.equal(vm.runInContext("monthlyStatistics(budget)[1].balance",featureContext),799.5);
+vm.runInContext(between('    function backupDocument(', '    function downloadBudgetBackup('),ctx);
+sandbox.backupSource={...sampleBudget,roomCode:'private-room-key'};
+assert.equal(vm.runInContext("JSON.stringify(backupDocument([backupSource])).includes('private-room-key')",ctx),false);
+const copy=vm.runInContext("buildRestoredBudgets(backupDocument([backupSource]),()=> 'a'.repeat(64))[0]",ctx);
+assert.equal(copy.roomCode,'a'.repeat(64));
+assert.notEqual(copy.id,sandbox.backupSource.id);
+assert.equal(copy.categoryLimits.food,100);
+assert.equal(copy.goals[0].saved,2500.55);
+assert.equal(copy.bills.length,3);
+assert.equal(copy.history.length,1);
+assert.equal(vm.runInContext("Boolean(validateBackupDocument({format:'bad'}))",ctx),false);
+assert.ok(html.includes('categoryLimits: budget.categoryLimits || {}, goals: budget.goals || []'));
+
+
+const staticMarkup = html.split(/<script\s+type=["']module["']/i)[0];
+const actualIds = [...staticMarkup.matchAll(/\s+id=["']([^"']+)["']/g)].map(x=>x[1]);
+assert.equal(new Set(actualIds).size,actualIds.length,'Static HTML IDs must be unique');
+const overviewMarkup = staticMarkup.slice(staticMarkup.indexOf('id="tab-overview"'),staticMarkup.indexOf('id="tab-bills"'));
+assert.ok(overviewMarkup.indexOf('id="heroBalanceCard"') < overviewMarkup.indexOf('id="incomeSectionTitle"'));
+assert.ok(overviewMarkup.indexOf('id="incomeSectionTitle"') < overviewMarkup.indexOf('id="paidProgressLabel"'));
+assert.ok(!overviewMarkup.includes('id="savingsGoalList"'));
+assert.ok(!overviewMarkup.includes('id="expenseDonut"'));
+const statsMarkup = staticMarkup.slice(staticMarkup.indexOf('id="tab-statistics"'),staticMarkup.indexOf('id="tab-goals"'));
+assert.ok(statsMarkup.includes('id="expenseDonut"') && statsMarkup.includes('id="monthlyStatistics"') && statsMarkup.includes('id="categoryLimitList"'));
+const goalsMarkup = staticMarkup.slice(staticMarkup.indexOf('id="tab-goals"'),staticMarkup.indexOf('id="tab-cloud"'));
+assert.ok(goalsMarkup.includes('id="savingsGoalList"'));
+const navMarkup = staticMarkup.match(/<nav\b[\s\S]*?<\/nav>/)[0];
+assert.deepEqual([...navMarkup.matchAll(/data-tab="([^"]+)"/g)].map(x=>x[1]),['overview','bills','history','statistics','goals']);
+assert.ok(html.includes('id="openSettingsTabBtn"'));
+assert.ok(html.includes('html[data-theme="dark"] [class*="bg-[#f8f9fd]"]'));
+assert.ok(html.includes('html[data-theme="dark"] #splitIncomeInputs input'));
+
+
+const resizeReceipt = vm.runInNewContext(between('    function receiptImageDimensions(', '    async function receiptFrameBlob(') + '\nreceiptImageDimensions');
+for(const [width,height] of [[4000,3000],[3000,4000],[200,300],[1000,8000],[1800,1800]]) {
+  const result=resizeReceipt(width,height);
+  assert.ok(result.width*result.height<=2000000);
+  assert.ok(Math.max(result.width,result.height)<=1800);
+  assert.ok(result.width<=width && result.height<=height);
+}
+assert.throws(()=>resizeReceipt(0,100));
+const decodeInvite=vm.runInNewContext(between('    function parseBudgetInvitation(', '    function acceptBudgetInvitation(')+'\nparseBudgetInvitation',{URL,atob:s=>Buffer.from(s,'base64').toString('binary')});
+const invitation={space:{name:'Тест',type:'shared',roomCode:'a'.repeat(64)},config:{projectId:'test',apiKey:'example',unexpected:'omit'}};
+const encodedInvite=encodeURIComponent(Buffer.from(JSON.stringify(invitation),'utf8').toString('base64'));
+for(const url of ['http://localhost:8000/#pair='+encodedInvite,'https://example.com/app/?pair='+encodedInvite]){
+  const parsed=decodeInvite(url);
+  assert.equal(parsed.space.name,'Тест');
+  assert.equal(parsed.space.roomCode,'a'.repeat(64));
+  assert.equal(parsed.config.projectId,'test');
+  assert.equal(parsed.config.unexpected,undefined);
+}
+assert.throws(()=>decodeInvite('https://example.com/'));
+assert.ok(html.includes('getUserMedia'));
+assert.ok(html.includes('worker.recognize(image)'));
+assert.ok(html.includes('joinBudgetLinkBtn'));
+
+
+const cloudCreate=vm.runInNewContext(between('    function reusableCloudProjects(', '    function refreshNewBudgetCloudOptions(')+'\n({reusableCloudProjects,newBudgetCloudSettings})');
+const reusableConfig={projectId:'test-project',apiKey:'example'};
+const reusableSettings={a:{config:reusableConfig,secret:'old',joinOnly:false},b:{config:reusableConfig,secret:'other',joinOnly:false},c:{config:{projectId:'pending',apiKey:'example'},joinOnly:true}};
+const reusableProjects=cloudCreate.reusableCloudProjects([{id:'a'},{id:'b'},{id:'c'},{id:'d'}],id=>reusableSettings[id]);
+assert.equal(reusableProjects.size,1);
+const createdCloud=cloudCreate.newBudgetCloudSettings('f'.repeat(64),reusableProjects.get('test-project'));
+assert.equal(createdCloud.secret,'f'.repeat(64));
+assert.equal(createdCloud.joinOnly,false);
+assert.equal(createdCloud.config.projectId,'test-project');
+assert.notEqual(createdCloud.config,reusableConfig);
+assert.equal(cloudCreate.newBudgetCloudSettings('bad',reusableConfig),null);
+assert.equal(cloudCreate.newBudgetCloudSettings('f'.repeat(64),null),null);
+assert.ok(html.includes('if(newSettings)saveCloudSettings(newSettings,newSpace.id)'));
+assert.ok(html.includes('Дождитесь первой успешной синхронизации'));
+
+
+const compactInvite=vm.runInNewContext(between('    function encodeBudgetInvitation(', '    function acceptBudgetInvitation(')+'\n({encodeBudgetInvitation,parseBudgetInvitation})',{URL,atob:s=>Buffer.from(s,'base64').toString('binary'),btoa:s=>Buffer.from(s,'binary').toString('base64')});
+const compactConfig={projectId:'test-example',apiKey:'AIza'+'x'.repeat(35),appId:'1:123456789012:web:'+'f'.repeat(22),authDomain:'test-example.firebaseapp.com',storageBucket:'test-example.firebasestorage.app',messagingSenderId:'123456789012',measurementId:'G-EXAMPLE'};
+const compactSpace={roomCode:'0123456789abcdef'.repeat(4),name:'Тестовый семейный бюджет',icon:'👥',type:'shared'};
+const compactPrefix='https://example.com/Family-Budget-Test/#pair=';
+const compactLink=compactPrefix+compactInvite.encodeBudgetInvitation(compactSpace,compactConfig);
+const oldCompactLink=compactPrefix+encodeURIComponent(Buffer.from(JSON.stringify({version:2,space:compactSpace,config:compactConfig}),'utf8').toString('base64'));
+const compactParsed=compactInvite.parseBudgetInvitation(compactLink);
+assert.equal(compactParsed.space.roomCode,compactSpace.roomCode);
+for(const key of ['projectId','apiKey','appId','authDomain']) assert.equal(compactParsed.config[key],compactConfig[key]);
+assert.ok(compactLink.length<oldCompactLink.length*0.55);
+assert.equal(compactInvite.parseBudgetInvitation(oldCompactLink).space.name,compactSpace.name);
+const personalCompact=compactInvite.parseBudgetInvitation(compactPrefix+compactInvite.encodeBudgetInvitation({...compactSpace,type:'personal'},{...compactConfig,authDomain:'auth.example.com'}));
+assert.equal(personalCompact.space.type,'personal');
+assert.equal(personalCompact.config.authDomain,'auth.example.com');
+const upperCompact={...compactSpace,roomCode:compactSpace.roomCode.toUpperCase()};
+assert.equal(compactInvite.parseBudgetInvitation(compactPrefix+compactInvite.encodeBudgetInvitation(upperCompact,compactConfig)).space.roomCode,upperCompact.roomCode);
+assert.throws(()=>compactInvite.parseBudgetInvitation(compactPrefix+'3.short.test.key'));
+assert.ok(!compactLink.includes(encodeURIComponent(compactSpace.name)));
+
+
+const concurrentMerge=vm.runInNewContext(between('    function equalSyncValue(', '    function sameFinancialState(')+'\nmergeConcurrentBudget');
+const concurrentBase={id:'local',roomCode:'secret',monthKey:'2026-12',incomePartner1:1000,incomePartner2:500,bills:[{id:'rent',title:'Аренда',amount:300,paid:false}],extraIncomes:[],history:[],goals:[],categoryLimits:{}};
+const concurrentLocal={...concurrentBase,bills:[{...concurrentBase.bills[0],paid:true}],incomePartner1:1200,categoryLimits:{food:500}};
+const concurrentRemote={...concurrentBase,id:'remote',bills:[{...concurrentBase.bills[0],amount:350},{id:'food',title:'Продукты',amount:50,paid:true}],incomePartner2:700,categoryLimits:{transport:100}};
+const mergedConcurrent=concurrentMerge(concurrentBase,concurrentLocal,concurrentRemote);
+assert.equal(mergedConcurrent.id,'local');
+assert.equal(mergedConcurrent.bills.length,2);
+assert.equal(mergedConcurrent.bills[0].paid,true);
+assert.equal(mergedConcurrent.bills[0].amount,350);
+assert.equal(mergedConcurrent.incomePartner1,1200);
+assert.equal(mergedConcurrent.incomePartner2,700);
+assert.equal(mergedConcurrent.categoryLimits.food,500);
+assert.equal(mergedConcurrent.categoryLimits.transport,100);
+assert.equal(concurrentMerge(concurrentBase,{...concurrentBase,incomePartner1:1100},{...concurrentBase,incomePartner1:1200}),null);
+assert.equal(concurrentMerge(concurrentBase,concurrentLocal,{...concurrentBase,monthKey:'2027-01'}),null);
+assert.equal(concurrentMerge(concurrentBase,{...concurrentBase,bills:[]},concurrentRemote),null);
+assert.equal(concurrentBase.bills[0].paid,false);
+assert.ok(html.includes('setInterval(refreshCloudFromServer,8000)'));
+assert.ok(html.includes("window.addEventListener('focus',refreshCloudFromServer)"));
+assert.ok(html.includes('clearInterval(cloudRefreshTimer)'));
+
+
+const legacyCopy=vm.runInNewContext(between('    function buildLegacyBudgetCopy(', '    function downloadBudgetBackup(')+'\nbuildLegacyBudgetCopy',{sanitizeSpace:raw=>raw});
+const legacyOriginal={id:'old',name:'Семья',roomCode:'old-secret',bills:[{title:'Тест',amount:42}],incomeCombined:500};
+const legacyRestored=legacyCopy(legacyOriginal,()=> 'a'.repeat(64));
+assert.notEqual(legacyRestored.id,legacyOriginal.id);
+assert.equal(legacyRestored.roomCode,'a'.repeat(64));
+assert.equal(legacyRestored.bills[0].amount,42);
+assert.equal(legacyRestored.incomeCombined,500);
+assert.equal(legacyOriginal.roomCode,'old-secret');
+assert.throws(()=>legacyCopy({},()=> 'a'.repeat(64)));
+assert.ok(!html.includes('getCleanHtmlForExport'));
+assert.ok(!html.includes('document.documentElement.cloneNode(true)'));
+assert.ok(html.includes('id="devPanelContent" class="hidden'));
+
+
+const currencyTools=vm.runInNewContext(financialFunctions+'\n({normalizeCurrency,formatBudgetMoney,canChangeBudgetCurrency,currencySymbols,budgetTotals})');
+assert.equal(Object.keys(currencyTools.currencySymbols()).length,16);
+assert.equal(currencyTools.normalizeCurrency(undefined),'UAH');
+assert.equal(currencyTools.normalizeCurrency('eur'),'EUR');
+assert.equal(currencyTools.normalizeCurrency('__proto__'),'UAH');
+for(const [code,symbol] of Object.entries(currencyTools.currencySymbols())){
+  assert.ok(currencyTools.formatBudgetMoney(-123.45,code).endsWith(' '+symbol));
+  assert.equal(currencyTools.budgetTotals({type:'personal',currency:code,incomeCombined:100.25,bills:[{amount:30.15,paid:true}]}).cashOnHand,70.1);
+}
+assert.equal(currencyTools.canChangeBudgetCurrency({},null),true);
+assert.equal(currencyTools.canChangeBudgetCurrency({incomeCombined:100},null),false);
+assert.equal(currencyTools.canChangeBudgetCurrency({bills:[{amount:10}]},null),false);
+assert.equal(currencyTools.canChangeBudgetCurrency({history:[{}]},null),false);
+assert.equal(currencyTools.canChangeBudgetCurrency({goals:[{}]},null),false);
+assert.equal(currencyTools.canChangeBudgetCurrency({},{}),false);
+sandbox.currencySource={...sampleBudget,currency:'EUR'};
+const currencyRestored=vm.runInContext("buildRestoredBudgets(backupDocument([currencySource]),()=> 'c'.repeat(64))[0]",ctx);
+assert.equal(currencyRestored.currency,'EUR');
+assert.equal(vm.runInContext("sanitizeSpace({...currencySource,currency:undefined}).currency",ctx),'UAH');
+assert.equal(vm.runInContext("sanitizeSpace({...currencySource,currency:'PLN'}).currency",ctx),'PLN');
+assert.equal(concurrentMerge({...concurrentBase,currency:'EUR'},{...concurrentLocal,currency:'USD'},{...concurrentRemote,currency:'EUR'}),null);
+assert.ok(html.includes("currency:normalizeCurrency(budget.currency)"));
+assert.ok(html.includes("'Сумма', 'Валюта'"));
+assert.ok(html.includes("newSpace.currency=normalizeCurrency"));
+
+
+const goalTools=vm.runInNewContext(financialFunctions+'\n({goalSavedAmount,goalTrackedCents,preserveExpiredGoalSavings,expenseCategories,normalizeExpenseCategory,budgetTotals})',{CATEGORIES:[{id:'other',label:'Другое',icon:'x'}]});
+const linkedGoal={id:'goal_1',title:'Ноутбук',target:2000,saved:100};
+const linkedPaid={id:'p',category:'saving:goal_1',amount:300,paid:true,oneTime:true};
+const linkedUnpaid={id:'u',category:'saving:goal_1',amount:50,paid:false,oneTime:true};
+const linkedBudget={type:'personal',monthKey:'2026-12',incomeCombined:1000,goals:[linkedGoal],bills:[linkedPaid,linkedUnpaid],extraIncomes:[],history:[{monthKey:'2026-11',bills:[{...linkedPaid,amount:200}]}]};
+assert.equal(goalTools.goalSavedAmount(linkedBudget,linkedGoal),600);
+assert.equal(goalTools.budgetTotals(linkedBudget).cashOnHand,700);
+assert.equal(goalTools.budgetTotals(linkedBudget).projectedLeft,650);
+assert.equal(goalTools.goalSavedAmount({...linkedBudget,bills:[{...linkedPaid,paid:false},linkedUnpaid]},linkedGoal),300);
+assert.equal(goalTools.goalSavedAmount({...linkedBudget,bills:[{...linkedPaid,amount:400}]},linkedGoal),700);
+assert.equal(goalTools.goalSavedAmount({...linkedBudget,bills:[]},linkedGoal),300);
+const movedGoalBudget={...linkedBudget,monthKey:'2027-01',bills:[],history:[...linkedBudget.history,{monthKey:'2026-12',bills:linkedBudget.bills}]};
+assert.equal(goalTools.goalSavedAmount(movedGoalBudget,linkedGoal),600);
+const carriedGoal=goalTools.preserveExpiredGoalSavings([linkedGoal],[linkedBudget.history[0]])[0];
+assert.equal(goalTools.goalSavedAmount({...linkedBudget,history:[]},carriedGoal),600);
+assert.equal(goalTools.expenseCategories(linkedBudget).find(c=>c.id==='saving:goal_1').label,'Ноутбук');
+assert.equal(goalTools.normalizeExpenseCategory('saving:goal_1'),'saving:goal_1');
+assert.equal(goalTools.normalizeExpenseCategory('invalid'),'other');
+assert.equal(goalTools.budgetTotals({type:'personal',incomeCombined:0,bills:[],extraIncomes:[{category:'salary',amount:5000},{category:'salary',amount:10000}]}).totalIncome,15000);
+assert.ok(html.includes('id="addSalaryIncomeBtn"'));
+assert.ok(html.includes("state.extraIncomes=state.extraIncomes.filter(item=>item.category!=='salary')"));
+sandbox.goalBackupSource={...sampleBudget,goals:[linkedGoal],bills:[linkedPaid],history:[{monthKey:'2026-11',bills:[linkedPaid]}]};
+const goalRestored=vm.runInContext("buildRestoredBudgets(backupDocument([goalBackupSource]),()=> 'd'.repeat(64))[0]",ctx);
+assert.equal(goalRestored.bills[0].category,'saving:goal_1');
+assert.equal(goalRestored.history[0].bills[0].category,'saving:goal_1');
+assert.equal(goalRestored.goals[0].id,'goal_1');
+
+
+const scopes=vm.runInNewContext(between('    function scopedBudgetKey(', '    function budgetStorageKey(')+'\nscopedBudgetKey');
+assert.equal(scopes('budgets'),'budgets');
+assert.notEqual(scopes('budgets',{uid:'userA',projectId:'test'}),scopes('budgets',{uid:'userB',projectId:'test'}));
+assert.notEqual(scopes('budgets',{uid:'userA',projectId:'test'}),scopes('budgets',{uid:'userA',projectId:'prod'}));
+const accountConfigNormalizer=vm.runInNewContext(between('    function normalizeAccountConfig(', '    function readAccountConfig(')+'\nnormalizeAccountConfig',{ACCOUNT_PROJECT_ID:'test-21c3d'});
+assert.equal(accountConfigNormalizer({projectId:'another',apiKey:'key'}),null);
+assert.equal(accountConfigNormalizer({projectId:'test-21c3d',apiKey:'key',authDomain:'untrusted.example'}).authDomain,'test-21c3d.firebaseapp.com');
+const ownerContext={accountWorkspace:{uid:'owner',projectId:'test-21c3d'},accountUser:{uid:'owner'},accountClient:{config:{projectId:'test-21c3d'},auth:{currentUser:{uid:'owner'}}}};
+const ownerVM=vm.createContext(ownerContext);
+vm.runInContext(between('    function accountIdentityMatches(', '    function renderGoogleAccount('),ownerVM);
+assert.equal(vm.runInContext('accountIdentityMatches()',ownerVM),true);
+assert.equal(vm.runInContext("privateCloudSettings('a'.repeat(64)).kind",ownerVM),'account');
+ownerContext.accountClient.auth.currentUser={uid:'other'};
+assert.equal(vm.runInContext('accountIdentityMatches()',ownerVM),false);
+assert.throws(()=>vm.runInContext("privateCloudSettings('a'.repeat(64))",ownerVM));
+assert.ok(rules.includes('match /users/{uid}/personalBudgets/{budgetId}'));
+assert.ok(rules.includes('request.auth.uid == uid'));
+assert.ok(rules.includes("request.auth.token.firebase.sign_in_provider == 'google.com'"));
+assert.ok(rules.includes('allow get, list: if isOwner()'));
+assert.ok(html.includes("dbSdk.doc(db,'users',settings.uid,'personalBudgets',roomId)"));
+assert.ok(html.includes("accountWorkspace||shareSettings?.kind==='account'"));
+assert.ok(html.includes("if(accountWorkspace&&!privateMode)"));
+assert.ok(html.includes("signInWithPopup(accountClient.auth,provider)"));
+assert.ok(html.includes("accountWorkspace=null;\n      spacesStore=loadSpacesStore()"));
+assert.ok(html.includes("getDocsFromServer(api.collection(accountClient.db,'users',uid,'personalBudgets'))"));
+assert.ok(html.includes("localStorage.getItem(budgetStorageKey(SPACES_STORE_KEY))"));
+
+
+const builtInAccountConfig=vm.runInNewContext(between('    const ACCOUNT_PROJECT_ID=', '    let accountInitFailed=')+between('    function normalizeAccountConfig(', '    function accountIdentityMatches(')+'\nreadAccountConfig()');
+assert.equal(builtInAccountConfig.projectId,'test-21c3d');
+assert.equal(builtInAccountConfig.authDomain,'test-21c3d.firebaseapp.com');
+assert.ok(builtInAccountConfig.apiKey.startsWith('AIza'));
+assert.ok(builtInAccountConfig.appId.startsWith('1:'));
+assert.ok(!html.includes('id="accountConfigInput"'));
+assert.ok(!html.includes('id="accountSetupPanel"'));
+assert.ok(html.includes('id="retryGoogleSetupBtn"'));
+assert.ok(html.includes('accountBusy||!accountClient'));
+assert.ok(!html.includes('getAnalytics('));
+
+
+const fullCategories=vm.runInNewContext(between('    const CATEGORIES =', '    const EXTRA_INCOME_CATEGORIES')+'\nCATEGORIES');
+assert.equal(fullCategories.length,25);
+assert.equal(new Set(fullCategories.map(c=>c.id)).size,25);
+assert.equal(fullCategories.at(-1).id,'other');
+const addedCategoryIds=["clothing","furniture","appliances","household","beauty","repair","education","pets","gifts","travel","children","sports","tobacco","alcohol","gambling","other_habits","unexpected"];
+const expandedCategoryVM=vm.createContext({CATEGORIES:fullCategories});
+vm.runInContext(financialFunctions+between('    function normalizeCategoryLimits(', '    function renderCategoryLimits('),expandedCategoryVM);
+for(const id of addedCategoryIds){
+  assert.equal(vm.runInContext('normalizeExpenseCategory('+JSON.stringify(id)+')',expandedCategoryVM),id);
+  assert.equal(vm.runInContext('normalizeCategoryLimits({'+JSON.stringify(id)+':150})['+JSON.stringify(id)+']',expandedCategoryVM),150);
+  assert.equal(vm.runInContext('categoryLimitStats({bills:[{category:'+JSON.stringify(id)+',amount:35,paid:true}],categoryLimits:{'+JSON.stringify(id)+':150}},'+JSON.stringify(id)+').left',expandedCategoryVM),115);
+}
+assert.equal(vm.runInContext("normalizeExpenseCategory('saving:goal_1')",expandedCategoryVM),'saving:goal_1');
+
+assert.ok(!fullCategories.some(c=>c.id==='vaping'));
+assert.equal(vm.runInContext("normalizeExpenseCategory('vaping')",expandedCategoryVM),'other_habits');
+assert.equal(vm.runInContext("normalizeCategoryLimits({vaping:50,other_habits:100}).other_habits",expandedCategoryVM),150);
+assert.equal(vm.runInContext("normalizeCategoryLimits({vaping:50}).other_habits",expandedCategoryVM),50);
+assert.ok(!html.includes('Вейпы и расходники'));
+console.log('App validation passed');
